@@ -1,0 +1,68 @@
+; Doodle Rising • Бумажный город
+config_version=5
+
+[application]
+config/name="Doodle Rising (2nd Life)"
+config/icon="res://ui/app_icon.svg"
+run/main_scene="res://scenes/main_menu.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Doodle Rising"
+
+[autoload]
+GameState="*res://scripts/game_state.gd"
+AudioManager="*res://scripts/audio_manager.gd"
+SceneRouter="*res://scripts/scene_router.gd"
+
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[input]
+move_left={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":65), Object(InputEventKey,"device":-1,"physical_keycode":4194319), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":-1.0)]
+}
+move_right={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":68), Object(InputEventKey,"device":-1,"physical_keycode":4194321), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":1.0)]
+}
+activate_boost={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":32), Object(InputEventKey,"device":-1,"physical_keycode":4194325), Object(InputEventJoypadButton,"device":-1,"button_index":0)]
+}
+pause={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194305), Object(InputEventKey,"device":-1,"physical_keycode":80), Object(InputEventJoypadButton,"device":-1,"button_index":6)]
+}
+restart={
+"deadzone": 0.22,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
+}
+
+[input_devices]
+sensors/enable_accelerometer=true
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=false
+
+[layer_names]
+2d_physics/layer_1="world"
+2d_physics/layer_2="player"
+2d_physics/layer_3="enemy"
+2d_physics/layer_4="pickup"
+2d_physics/layer_5="death_zone"
+
+[physics]
+2d/default_gravity=0.0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.137, 0.157, 0.227, 1)
+textures/vram_compression/import_etc2_astc=true

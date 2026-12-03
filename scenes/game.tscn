@@ -1,0 +1,37 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/sky.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/objects/player.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/flight_fx.gd" id="4"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="5"]
+
+[sub_resource type="RectangleShape2D" id="DeathShape"]
+size = Vector2(920, 48)
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Sky" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Courier" parent="World" instance=ExtResource("3")]
+
+[node name="Camera" type="Camera2D" parent="."]
+
+[node name="DeathZone" type="Area2D" parent="."]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DeathZone"]
+position = Vector2(0, 24)
+shape = SubResource("DeathShape")
+
+[node name="FlightFx" type="Node2D" parent="."]
+script = ExtResource("4")
+
+[node name="Hud" parent="." instance=ExtResource("5")]
