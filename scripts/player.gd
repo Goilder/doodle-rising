@@ -15,7 +15,8 @@ const JUMP_BUFFER := 0.12
 const FEET := 32.0
 const DOUBLE_TAP_TIME := 0.28
 
-@onready var art: PaperArt = $Art
+@onready var pose: Node2D = $Pose
+@onready var art: PaperArt = $Pose/Art
 
 var touch_index := -1
 var touch_origin := 0.0
@@ -143,20 +144,22 @@ func _steering() -> float:
 func _animate_scale(y_scale: float, ease_from_landing: bool = false) -> void:
 	if squash != null and squash.is_running():
 		squash.kill()
+	# Масштабируем от подошв, чтобы сжатие не сдвигало точку контакта.
 	var target := Vector2(2.0 - y_scale, y_scale)
 	squash = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if ease_from_landing:
-		squash.tween_property(art, "scale", target, 0.035)
+		squash.tween_property(pose, "scale", target, 0.035)
 	else:
-		art.scale = target
-	squash.tween_property(art, "scale", Vector2.ONE, 0.15)
+		pose.scale = target
+	squash.tween_property(pose, "scale", Vector2.ONE, 0.15)
 
 
 func _update_art(axis: float) -> void:
 	if absf(axis) > 0.10:
 		art.facing = signf(axis)
 	var target_rotation := velocity.x / RUN_SPEED * 0.13
-	art.rotation = lerpf(art.rotation, target_rotation, 0.2)
+	pose.rotation = 0.0 if is_on_floor() else lerpf(pose.rotation, target_rotation, 0.2)
 	art.wind = velocity.x
+	art.lift = clampf(-velocity.y / absf(JUMP_VELOCITY), -1.0, 1.0)
 	art.modulate = Color("#ffeeab") if immunity > 0.0 else Color.WHITE
 	art.queue_redraw()

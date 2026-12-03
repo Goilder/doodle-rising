@@ -2,11 +2,12 @@ class_name FlightUI
 extends RefCounted
 
 const THEME := preload("res://ui/theme.tres")
-const SOFT := Color("#aebdd4")
-const CREAM := Color("#f8f4e3")
-const MINT := Color("#b5dfcd")
-const PEACH := Color("#f1c2a6")
+const SOFT := Color("#b8c5da")
+const CREAM := Color("#fff1d2")
+const MINT := Color("#b1e6ce")
+const PEACH := Color("#f8b799")
 const NAVY := Color("#1a2539")
+const PANEL := Color("#243147")
 
 
 static func layer(parent: Node, name: String = "Overlay") -> Control:
@@ -45,12 +46,12 @@ static func label(copy: String, size: int = 26, tint: Color = CREAM, heavy: bool
 	if heavy:
 		var font := FontVariation.new()
 		font.base_font = THEME.get_font("font", "Label")
-		font.variation_embolden = 0.75
+		font.variation_embolden = 1.0
 		component.add_theme_font_override("font", font)
 	return component
 
 
-static func button(copy: String, action: Callable, primary: bool = false, height: int = 69) -> Button:
+static func button(copy: String, action: Callable, primary: bool = false, height: int = 82) -> Button:
 	var component := Button.new()
 	component.text = copy
 	component.custom_minimum_size.y = height
@@ -68,7 +69,7 @@ static func button(copy: String, action: Callable, primary: bool = false, height
 	return component
 
 
-static func panel(parent: Control, tint: Color = Color("#30354a")) -> PanelContainer:
+static func panel(parent: Control, tint: Color = PANEL) -> PanelContainer:
 	var frame := PanelContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var background := THEME.get_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat

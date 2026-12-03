@@ -6,20 +6,17 @@ var pending_reset := false
 
 func _ready() -> void:
 	var root := FlightUI.layer(self)
-	var column := FlightUI.layout(root, Vector2(490, 0), 15)
+	var column := FlightUI.layout(root, Vector2(510, 0), 15)
 	column.add_child(FlightUI.label("Настройки", 57, FlightUI.CREAM, true))
 	FlightUI.space(column, 16)
-	var frame := FlightUI.panel(column)
-	var items := VBoxContainer.new()
-	items.add_theme_constant_override("separation", 12)
-	frame.add_child(items)
+	var audio := _section(column, "ЗВУК")
+	_volume_row(audio, "Общая громкость", "master")
+	_volume_row(audio, "Музыка", "music")
+	_volume_row(audio, "Эффекты", "sfx")
 
-	_volume_row(items, "Общая громкость", "master")
-	_volume_row(items, "Музыка", "music")
-	_volume_row(items, "Эффекты", "sfx")
-	FlightUI.space(items, 10)
-	_choice_row(items, "Управление", "control_scheme", ["Свайп", "Наклон", "Клавиши"])
-	_choice_row(items, "Качество", "quality", ["Высокое", "Среднее", "Низкое"])
+	var gameplay := _section(column, "ИГРА")
+	_choice_row(gameplay, "Управление", "control_scheme", ["Свайп", "Наклон", "Клавиши"])
+	_choice_row(gameplay, "Графика", "quality", ["Высокое", "Среднее", "Низкое"])
 	FlightUI.space(column, 10)
 	reset_button = FlightUI.button("Сбросить рекорд", _reset)
 	column.add_child(reset_button)
@@ -30,6 +27,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not event.is_echo():
 		_back()
 		get_viewport().set_input_as_handled()
+
+
+func _section(parent: Control, title: String) -> VBoxContainer:
+	var frame := FlightUI.panel(parent)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 10)
+	frame.add_child(rows)
+	var caption := FlightUI.label(title, 18, FlightUI.MINT, true)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	rows.add_child(caption)
+	return rows
 
 
 func _volume_row(parent: Control, title: String, setting: String) -> void:
@@ -43,7 +51,7 @@ func _volume_row(parent: Control, title: String, setting: String) -> void:
 	slider.max_value = 1.0
 	slider.step = 0.01
 	slider.value = GameState.settings[setting]
-	slider.custom_minimum_size = Vector2(125, 38)
+	slider.custom_minimum_size = Vector2(125, 58)
 	slider.tooltip_text = title
 	line.add_child(slider)
 	var value := FlightUI.label("%d%%" % roundi(slider.value * 100.0), 21, FlightUI.MINT)
@@ -69,7 +77,7 @@ func _choice_row(parent: Control, title: String, setting: String, options: Array
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(caption)
 	var picker := OptionButton.new()
-	picker.custom_minimum_size = Vector2(195, 59)
+	picker.custom_minimum_size = Vector2(195, 82)
 	picker.add_theme_font_size_override("font_size", 23)
 	for option in options:
 		picker.add_item(option)

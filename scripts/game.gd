@@ -187,7 +187,7 @@ func _add_roof(kind: RoofPlatform.Kind, at: Vector2, width_ratio: float = 1.0, s
 	if pool[kind].is_empty():
 		roof = ROOFS[kind].instantiate() as RoofPlatform
 		world.add_child(roof)
-		roof.platform_broken.connect(_reclaim_roof)
+		roof.platform_broken.connect(_on_roof_broken)
 	else:
 		roof = pool[kind].pop_back() as RoofPlatform
 	var phase := random.randf_range(0.0, TAU)
@@ -211,6 +211,11 @@ func _add_pickup(at: Vector2) -> void:
 	pickup.position = at
 	pickup.body_entered.connect(_on_pickup_entered.bind(pickup))
 	pickups.append(pickup)
+
+
+func _on_roof_broken(roof: RoofPlatform) -> void:
+	fx.burst(roof.position, roof.top_color())
+	_reclaim_roof(roof)
 
 
 func _reclaim_roof(roof: RoofPlatform) -> void:

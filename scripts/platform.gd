@@ -8,11 +8,14 @@ enum Kind { NORMAL, MOVING, BREAKABLE, SPRING }
 const TILE_WIDTH := 128.0
 const MOTION_AMPLITUDE := 80.0
 const TOP_COLORS := [
-	Color("#9bd4bd"), Color("#a6c2e0"), Color("#e6aea7"), Color("#ebca91"),
+	Color("#a4dfbb"), Color("#a0c9ee"), Color("#efab9d"), Color("#f9d091"),
 ]
 const SIDE_COLORS := [
-	Color("#689987"), Color("#778dac"), Color("#b77c7c"), Color("#bb946b"),
+	Color("#487d78"), Color("#526e9e"), Color("#9b5965"), Color("#a97556"),
 ]
+
+const INK := Color("#243147")
+const LIGHT := Color("#fff3d4")
 
 @export var kind: Kind = Kind.NORMAL
 var home_x := 0.0
@@ -22,6 +25,7 @@ var break_time := -1.0
 var spring_time := 0.0
 var width_ratio := 1.0
 var side_route := false
+var style := 0
 var active := false
 
 
@@ -35,6 +39,7 @@ func place(at: Vector2, speed: float, start_phase: float, span: float = 1.0, alt
 	phase = start_phase
 	width_ratio = span
 	side_route = alternate
+	style = floori(start_phase * 10.0) % 3
 	var collider := $CollisionShape2D.shape as RectangleShape2D
 	collider.size.x = 2.0 * TILE_WIDTH * width_ratio
 	if kind == Kind.MOVING:
@@ -78,8 +83,10 @@ func contact() -> float:
 		Kind.BREAKABLE:
 			if break_time < 0.0:
 				break_time = 0.25
+				queue_redraw()
 		Kind.SPRING:
 			spring_time = 0.24
+			queue_redraw()
 			return -1600.0
 	return -900.0
 
@@ -90,98 +97,103 @@ func top_color() -> Color:
 
 
 func _draw() -> void:
+	var half := TILE_WIDTH * width_ratio
 	var surface := top_color()
 	var side: Color = SIDE_COLORS[kind]
-	var half := TILE_WIDTH * width_ratio
-	var depth := lerpf(23.0, 36.0, width_ratio)
-	var drop := Vector2(0, lerpf(12.0, 19.0, width_ratio))
-	var left := Vector2(-half, -3)
-	var back_left := Vector2(-half * 0.57, -depth)
-	var back_right := Vector2(half * 0.77, -depth * 0.67)
-	var right := Vector2(half, 2)
-	var front_right := Vector2(half * 0.53, depth * 0.78)
-	var front_left := Vector2(-half * 0.73, depth * 0.42)
-	var crown := _soft_corners([left, back_left, back_right, right, front_right, front_left])
-	var body := crown.duplicate()
-	for index in body.size():
-		body[index] += drop
-	draw_colored_polygon(body, side.darkened(0.1))
-	draw_colored_polygon(PackedVector2Array([left, front_left, front_right, right, right + drop, front_right + drop, front_left + drop, left + drop]), side)
-	draw_colored_polygon(PackedVector2Array([front_right, right, right + drop, front_right + drop]), side.darkened(0.17))
-	draw_colored_polygon(crown, surface)
-	var inner := crown.duplicate()
-	for index in inner.size():
-		inner[index] = inner[index] * Vector2(0.94, 0.78) - Vector2(0, 2.0)
-	draw_colored_polygon(inner, surface.lerp(Color("#fff2db"), 0.21))
-	crown.append(crown[0])
-	draw_polyline(crown, surface.darkened(0.28), 1.4, true)
-	draw_polyline(PackedVector2Array([
-		left.lerp(back_left, 0.27), back_left.lerp(left, 0.12),
-		back_left.lerp(back_right, 0.10), back_right.lerp(back_left, 0.14)
-	]), surface.lerp(Color("#fff7e4"), 0.74), 1.8, true)
-	draw_line(front_left.lerp(front_right, 0.11) + drop * 0.58, front_right.lerp(front_left, 0.09) + drop * 0.58, side.lightened(0.18), 1.2, true)
+	# Передняя кромка совпадает с верхом CollisionShape2D на y = 0.
+	var left := Vector2(-half, 0)
+	var right := Vector2(half, 0)
+	var back_left := Vector2(-half + 30.0, -24)
+	var back_right := Vector2(half - 18.0, -24)
+	var front := PackedVector2Array([left, right, right + Vector2(-13, 19),
+		Vector2(half * 0.38, 27), Vector2(-half * 0.58, 24), left + Vector2(12, 14)])
+	draw_colored_polygon(front, side)
+	_outline(front)
+	draw_colored_polygon(PackedVector2Array([Vector2(-half + 17, 8), Vector2(half - 16, 8),
+		Vector2(half - 24, 16), Vector2(-half + 25, 15)]), side.darkened(0.27))
 
-	var detail := side.darkened(0.15)
+	var deck := PackedVector2Array([left, back_left, back_right, right])
+	draw_colored_polygon(deck, surface)
+	_outline(deck)
+	draw_line(back_left + Vector2(4, 3), back_right + Vector2(-3, 3), LIGHT, 1.4, true)
+
 	match kind:
 		Kind.NORMAL:
-			_draw_seam(half, surface.darkened(0.16))
+			_draw_roof_details(half, side)
 		Kind.MOVING:
-			_draw_chevrons(half, detail)
+			_draw_moving(half, side)
 		Kind.BREAKABLE:
-			_draw_fold(detail)
+			_draw_cracks(half, side)
 		Kind.SPRING:
-			_draw_spring(detail, surface)
+			_draw_spring(half, side, surface)
+
+	draw_line(left + Vector2(2, 0), right - Vector2(2, 0), LIGHT.lerp(surface, 0.28), 2.1, true)
 
 
-func _soft_corners(points: Array[Vector2]) -> PackedVector2Array:
-	var outline := PackedVector2Array()
-	for index in points.size():
-		var vertex := points[index]
-		var before := points[posmod(index - 1, points.size())]
-		var after := points[(index + 1) % points.size()]
-		var a := vertex.move_toward(before, 12.0)
-		var b := vertex.move_toward(after, 12.0)
-		for step in 4:
-			var t := step / 3.0
-			outline.append(a.lerp(vertex, t).lerp(vertex.lerp(b, t), t))
-	return outline
+func _outline(points: PackedVector2Array) -> void:
+	var loop := points.duplicate()
+	loop.append(loop[0])
+	draw_polyline(loop, INK, 2.5, true)
 
 
-func _draw_seam(half: float, pigment: Color) -> void:
-	draw_line(Vector2(-half * 0.57, 8), Vector2(half * 0.39, 13), pigment, 1.25, true)
-	for x in [-0.39, -0.25, -0.11, 0.03, 0.17, 0.31]:
-		var center := Vector2(half * x, 12)
-		draw_line(center, center + Vector2(4, 0), pigment, 1.1, true)
+func _draw_roof_details(half: float, side: Color) -> void:
+	for index in range(-2, 3):
+		var x := half * index * 0.22
+		draw_line(Vector2(x - 5, 12), Vector2(x + 5, 12), LIGHT.darkened(0.18), 1.4, true)
+	var offset := -half * 0.36 if style != 1 else half * 0.34
+	match style:
+		0:
+			# Стеклянный фонарь на крыше.
+			var window := PackedVector2Array([Vector2(offset - 23, -5), Vector2(offset - 14, -19),
+				Vector2(offset + 17, -19), Vector2(offset + 25, -5)])
+			draw_colored_polygon(window, Color("#d0f0d7"))
+			_outline(window)
+			draw_line(Vector2(offset + 1, -18), Vector2(offset + 1, -6), side, 1.2, true)
+		1:
+			# Низкая клумба.
+			draw_rect(Rect2(offset - 22, -13, 44, 8), side)
+			for index in range(-2, 3):
+				draw_circle(Vector2(offset + index * 8, -14 - absi(index) % 2 * 4),
+					4.0, Color("#e9e6a3"), true, -1.0, true)
+		2:
+			for index in 3:
+				var x := offset + index * 14
+				draw_line(Vector2(x, -5), Vector2(x + 12, -16), side, 2.6, true)
 	if side_route:
-		draw_circle(Vector2(half * 0.53, 1), 5, Color("#fff2cd"), true, -1.0, true)
+		draw_circle(Vector2(half * 0.62, -10), 3.4, LIGHT, true, -1.0, true)
 
 
-func _draw_chevrons(half: float, pigment: Color) -> void:
+func _draw_moving(half: float, side: Color) -> void:
+	draw_line(Vector2(-half * 0.65, -12), Vector2(half * 0.65, -12), side, 2.0, true)
 	for direction in [-1, 1]:
-		var middle := Vector2(half * 0.35 * direction, 0)
-		draw_polyline(PackedVector2Array([
-			middle + Vector2(-6 * direction, -6), middle + Vector2(4 * direction, 0),
-			middle + Vector2(-6 * direction, 6)
-		]), pigment, 2.25, true)
+		var center := Vector2(half * 0.47 * direction, -11)
+		draw_polyline(PackedVector2Array([center + Vector2(-8 * direction, -6),
+			center + Vector2(3 * direction, 0), center + Vector2(-8 * direction, 6)]),
+			INK, 2.4, true)
+		draw_circle(Vector2(half * 0.78 * direction, 10), 3.5, Color("#c8e8ff"), true, -1.0, true)
+	draw_circle(Vector2(0, -12), 4, LIGHT, true, -1.0, true)
 
 
-func _draw_fold(pigment: Color) -> void:
-	var crack := PackedVector2Array([
-		Vector2(-21, -22), Vector2(-8, -9), Vector2(-15, 0),
-		Vector2(4, 5), Vector2(19, 22)
-	])
-	draw_polyline(crack, pigment, 2.0 if break_time < 0.0 else 3.1, true)
-	draw_line(Vector2(-15, 0), Vector2(-37, 6), pigment, 1.3, true)
-	if break_time >= 0.0:
-		draw_line(Vector2(4, 5), Vector2(37, 2), pigment, 1.55, true)
+func _draw_cracks(half: float, side: Color) -> void:
+	var stressed := break_time >= 0.0
+	var crack := PackedVector2Array([Vector2(-18, -23), Vector2(-8, -15),
+		Vector2(-15, -9), Vector2(2, -4), Vector2(8, 5), Vector2(2, 12), Vector2(13, 24)])
+	draw_polyline(crack, INK if stressed else side, 3.2 if stressed else 2.2, true)
+	draw_line(Vector2(-15, -9), Vector2(-half * 0.54, -5), side, 1.6, true)
+	draw_line(Vector2(2, -4), Vector2(half * 0.44, -15), side, 1.6, true)
+	if stressed:
+		draw_line(Vector2(8, 5), Vector2(half * 0.52, 16), LIGHT, 2.0, true)
 
 
-func _draw_spring(pigment: Color, surface: Color) -> void:
-	var top_y := -32.0 + 13.0 * sin(spring_time / 0.24 * PI)
-	draw_circle(Vector2(0, 3), 22, surface.darkened(0.10), true, -1.0, true)
-	for index in 4:
-		var y := lerpf(0.0, top_y, index / 3.0)
-		draw_line(Vector2(-16 + (index % 2) * 5, y), Vector2(16 + (index % 2) * 5, y - 4), pigment, 3.0, true)
-	var cap := PackedVector2Array([Vector2(-24, top_y - 4), Vector2(-6, top_y - 13), Vector2(26, top_y - 8), Vector2(9, top_y + 3)])
-	draw_colored_polygon(cap, surface.lightened(0.53))
-	draw_line(cap[0], cap[1], surface.lightened(0.76), 1.5, true)
+func _draw_spring(half: float, side: Color, surface: Color) -> void:
+	var press := sin(spring_time / 0.24 * PI) * 6.0
+	var coil := PackedVector2Array([Vector2(-18, 3 + press), Vector2(17, 6 + press),
+		Vector2(-16, 10 + press * 0.5), Vector2(16, 14 + press * 0.5), Vector2(-14, 19)])
+	draw_polyline(coil, INK, 4.0, true)
+	draw_polyline(coil, LIGHT, 1.6, true)
+	var pad := PackedVector2Array([Vector2(-half * 0.55, -4), Vector2(-half * 0.40, -19),
+		Vector2(half * 0.41, -19), Vector2(half * 0.55, -4)])
+	draw_colored_polygon(pad, surface.lightened(0.54))
+	_outline(pad)
+	draw_polyline(PackedVector2Array([Vector2(-10, -8), Vector2(0, -15), Vector2(10, -8)]),
+		side, 2.5, true)

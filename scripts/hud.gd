@@ -9,13 +9,15 @@ signal menu_pressed
 var score_value: Label
 var record_value: Label
 var boost_button: Button
+var boost_title: Label
 var cells: Array[ColorRect] = []
 var pause_overlay: ColorRect
-var guide_overlay: Control
+var guide_overlay: PanelContainer
 var low_quality := false
 var previous_score := -1
 var previous_record := -1
 var previous_charge := -1
+var previous_active := false
 var elapsed := 0.0
 
 
@@ -32,9 +34,9 @@ func _ready() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 28
-	top.offset_right = -28
-	top.offset_top = 29
+	root.resized.connect(func() -> void: _fit_header(top, root.size.x))
+	_fit_header(top, root.size.x)
+	top.offset_top = 28
 	top.add_theme_constant_override("separation", 13)
 	score_value = _metric(top, "СЧЁТ", FlightUI.MINT)
 	var spacer := Control.new()
@@ -42,14 +44,14 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 	record_value = _metric(top, "РЕКОРД", FlightUI.SOFT)
-	var pause_button := FlightUI.button("", func() -> void: pause_pressed.emit(), false, 62)
+	var pause_button := FlightUI.button("", func() -> void: pause_pressed.emit())
 	pause_button.name = "PauseButton"
 	pause_button.draw.connect(func() -> void:
 		var middle := pause_button.size * 0.5
 		for x in [-5.0, 5.0]:
 			pause_button.draw_line(middle + Vector2(x, -9), middle + Vector2(x, 9), FlightUI.CREAM, 3.0, true)
 	)
-	pause_button.custom_minimum_size.x = 63
+	pause_button.custom_minimum_size.x = 82
 	pause_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pause_button.tooltip_text = "Пауза"
 	pause_button.focus_mode = Control.FOCUS_NONE
@@ -59,9 +61,9 @@ func _ready() -> void:
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -126
+	bottom.offset_top = -132
 	bottom.offset_bottom = -27
-	var boost_frame := FlightUI.panel(bottom, Color(0.14, 0.16, 0.23, 0.92))
+	var boost_frame := FlightUI.panel(bottom)
 	var lift := HBoxContainer.new()
 	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lift.add_theme_constant_override("separation", 18)
@@ -69,7 +71,8 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lift.add_child(left)
-	var boost_title := FlightUI.label("ВТОРАЯ ЖИЗНЬ", 18, FlightUI.SOFT, true)
+	boost_title = FlightUI.label("", 18, FlightUI.SOFT, true)
+	boost_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	left.add_child(boost_title)
 	var bar := HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,32 +81,46 @@ func _ready() -> void:
 	for index in 5:
 		var cell := ColorRect.new()
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.custom_minimum_size = Vector2(26, 11)
+		cell.custom_minimum_size = Vector2(28, 10)
 		bar.add_child(cell)
 		cells.append(cell)
-	boost_button = FlightUI.button("Взлёт", func() -> void: boost_pressed.emit(), true, 55)
+	boost_button = FlightUI.button("Взлёт", func() -> void: boost_pressed.emit(), true)
 	boost_button.focus_mode = Control.FOCUS_NONE
-	boost_button.custom_minimum_size.x = 132
+	boost_button.custom_minimum_size.x = 133
+	boost_button.tooltip_text = "Взлёт · Пробел / Shift"
 	lift.add_child(boost_button)
 
-	guide_overlay = Control.new()
-	guide_overlay.set_script(preload("res://scripts/guide.gd"))
-	guide_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(guide_overlay)
-	guide_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var guide_center := CenterContainer.new()
+	guide_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(guide_center)
+	guide_center.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	guide_center.offset_top = -194
+	guide_center.offset_bottom = -139
+	guide_overlay = FlightUI.panel(guide_center, Color("#243147e8"))
+	var controls := "A / D или стрелки"
+	if DisplayServer.is_touchscreen_available():
+		match int(GameState.settings["control_scheme"]):
+			0:
+				controls = "Тяни палец влево или вправо"
+			1:
+				controls = "Наклоняй устройство в стороны"
+	guide_overlay.add_child(FlightUI.label(controls + "   ·   Автопрыжок", 19, FlightUI.CREAM))
 
 	pause_overlay = ColorRect.new()
 	pause_overlay.color = Color(0.07, 0.08, 0.16, 0.78)
 	root.add_child(pause_overlay)
 	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var pause_column := FlightUI.layout(pause_overlay, Vector2(410, 0), 16)
+	var pause_column := FlightUI.layout(pause_overlay, Vector2(435, 0), 16)
 	var pause_frame := FlightUI.panel(pause_column)
 	var commands := VBoxContainer.new()
+	commands.add_theme_constant_override("separation", 13)
 	pause_frame.add_child(commands)
+	FlightUI.space(commands, 8)
 	commands.add_child(FlightUI.label("Пауза", 52, FlightUI.CREAM, true))
 	FlightUI.space(commands, 9)
 	commands.add_child(FlightUI.button("Продолжить", func() -> void: pause_pressed.emit(), true))
 	commands.add_child(FlightUI.button("В меню", func() -> void: menu_pressed.emit()))
+	FlightUI.space(commands, 8)
 	pause_overlay.hide()
 
 
@@ -113,8 +130,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _fit_header(header: HBoxContainer, viewport_width: float) -> void:
+	var margin := maxf(28.0, (viewport_width - 664.0) * 0.5)
+	header.offset_left = margin
+	header.offset_right = -margin
+
+
 func _metric(parent: Control, title: String, tint: Color) -> Label:
-	var frame := FlightUI.panel(parent, Color(0.15, 0.17, 0.25, 0.88))
+	var frame := FlightUI.panel(parent)
 	var labels := VBoxContainer.new()
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	labels.add_theme_constant_override("separation", -4)
@@ -134,13 +157,16 @@ func refresh() -> void:
 	if previous_record != record:
 		previous_record = record
 		record_value.text = str(previous_record)
-	if previous_charge != GameState.charge:
+	if previous_charge != GameState.charge or previous_active != GameState.boost_active:
 		previous_charge = GameState.charge
-		boost_button.disabled = previous_charge < 5
+		previous_active = GameState.boost_active
+		boost_title.text = "ВЗЛЁТ АКТИВЕН" if previous_active else "ЗАРЯД  %d / %d" % [previous_charge, cells.size()]
+		boost_title.add_theme_color_override("font_color", GOLD if previous_active or previous_charge == cells.size() else FlightUI.SOFT)
+		boost_button.disabled = previous_charge < cells.size()
 		for index in cells.size():
 			cells[index].color = GOLD if index < previous_charge else Color("#40506a")
 	var alpha := 1.0
-	if previous_charge == 5 and not low_quality:
+	if previous_charge == cells.size() and not low_quality:
 		alpha = 0.82 + sin(elapsed * 6.5) * 0.18
 	boost_button.modulate.a = alpha
 	for cell in cells:
@@ -149,10 +175,8 @@ func refresh() -> void:
 
 func guide(time: float) -> void:
 	elapsed = time
-	guide_overlay.visible = time < 10.0
-	if guide_overlay.visible:
-		guide_overlay.elapsed = time
-		guide_overlay.queue_redraw()
+	guide_overlay.visible = time < 8.0
+	guide_overlay.modulate.a = clampf(8.0 - time, 0.0, 1.0)
 
 
 func show_pause(paused: bool) -> void:
