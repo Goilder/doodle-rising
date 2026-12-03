@@ -104,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	_ensure_roofs()
 	_recycle_below(death_zone.position.y + 180.0)
 	fx.advance(delta, player.position + Vector2(0, 16), player.trail_time > 0.0, player.velocity.y < -100.0)
+	fx.show_boost_ready(delta, player.position, GameState.charge >= GameState.BOOST_COST)
 	hud.refresh()
 	hud.guide(elapsed)
 

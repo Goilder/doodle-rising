@@ -80,7 +80,7 @@ func step(delta: float) -> void:
 	var acceleration := FRICTION if is_zero_approx(axis) else ACCEL
 	velocity.x = move_toward(velocity.x, axis * RUN_SPEED, acceleration * delta)
 	var launched := false
-	if boost_requested and GameState.charge >= 5:
+	if boost_requested and GameState.charge >= GameState.BOOST_COST:
 		GameState.charge = 0
 		GameState.boost_active = true
 		immunity = 1.5

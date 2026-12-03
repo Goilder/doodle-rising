@@ -1,5 +1,6 @@
 extends Node
 
+const BOOST_COST := 5
 const SAVE_PATH := "user://save.cfg"
 const DEFAULTS := {"master": 1.0, "music": 0.8, "sfx": 0.9, "control_scheme": 0, "quality": 0}
 const BIOME := "Бумажный город"
@@ -50,7 +51,7 @@ func update_height(height: float) -> void:
 
 func award(points: int, charges: int = 0) -> void:
 	bonuses += points
-	charge = mini(5, charge + charges)
+	charge = mini(BOOST_COST, charge + charges)
 	update_height(max_height)
 
 

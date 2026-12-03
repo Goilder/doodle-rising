@@ -10,6 +10,7 @@ var score_value: Label
 var record_value: Label
 var boost_button: Button
 var boost_title: Label
+var boost_prompt := "Пробел"
 var cells: Array[ColorRect] = []
 var pause_overlay: ColorRect
 var guide_overlay: PanelContainer
@@ -78,7 +79,7 @@ func _ready() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_theme_constant_override("separation", 5)
 	left.add_child(bar)
-	for index in 5:
+	for index in GameState.BOOST_COST:
 		var cell := ColorRect.new()
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.custom_minimum_size = Vector2(28, 10)
@@ -88,6 +89,9 @@ func _ready() -> void:
 	boost_button.focus_mode = Control.FOCUS_NONE
 	boost_button.custom_minimum_size.x = 133
 	boost_button.tooltip_text = "Взлёт · Пробел / Shift"
+	if DisplayServer.is_touchscreen_available():
+		boost_prompt = "Нажми"
+		boost_button.tooltip_text = "Взлёт · Коснись кнопки"
 	lift.add_child(boost_button)
 
 	var guide_center := CenterContainer.new()
@@ -160,13 +164,21 @@ func refresh() -> void:
 	if previous_charge != GameState.charge or previous_active != GameState.boost_active:
 		previous_charge = GameState.charge
 		previous_active = GameState.boost_active
-		boost_title.text = "ВЗЛЁТ АКТИВЕН" if previous_active else "ЗАРЯД  %d / %d" % [previous_charge, cells.size()]
-		boost_title.add_theme_color_override("font_color", GOLD if previous_active or previous_charge == cells.size() else FlightUI.SOFT)
-		boost_button.disabled = previous_charge < cells.size()
+		var ready := previous_charge >= GameState.BOOST_COST
+		if ready:
+			boost_title.text = "ВЗЛЁТ ГОТОВ"
+		elif previous_active:
+			boost_title.text = "ВЗЛЁТ АКТИВЕН"
+		else:
+			boost_title.text = "ЗАРЯД  %d / %d" % [previous_charge, GameState.BOOST_COST]
+		boost_title.add_theme_color_override("font_color", GOLD if ready or previous_active else FlightUI.SOFT)
+		boost_button.text = boost_prompt if ready else "Взлёт"
+		boost_button.disabled = not ready
 		for index in cells.size():
 			cells[index].color = GOLD if index < previous_charge else Color("#40506a")
+
 	var alpha := 1.0
-	if previous_charge == cells.size() and not low_quality:
+	if previous_charge >= GameState.BOOST_COST and not low_quality:
 		alpha = 0.82 + sin(elapsed * 6.5) * 0.18
 	boost_button.modulate.a = alpha
 	for cell in cells:
