@@ -44,7 +44,8 @@ var row := 0
 var roof_y := 0.0
 var route_x := 0.0
 var next_pickup := 3000.0
-var since_enemy := 5
+var since_enemy := 0
+var intro_enemy_pending := true
 var motion_multiplier := 1.0
 var enemy_chance := 0.20
 var difficulty_tier := 0
@@ -186,7 +187,7 @@ func _spawn_row() -> void:
 	if tutorial or rejoin:
 		return
 
-	var first_enemy_row := GameState.biome_index == 0 and row == TUTORIAL_CENTERS.size() + 2
+	var first_enemy_row := intro_enemy_pending and row >= TUTORIAL_CENTERS.size() + 2
 	var shortcut: RoofPlatform
 	if first_enemy_row or random.randf() < 0.52:
 		var alternate_kind := RoofPlatform.Kind.SPRING if not first_enemy_row and random.randf() < 0.32 else RoofPlatform.Kind.NORMAL
@@ -202,10 +203,10 @@ func _spawn_row() -> void:
 	var map_height := map_floor_y - roof_y
 	if first_enemy_row and shortcut != null:
 		_add_enemy(shortcut, PaperWisp.Species.WISP, false)
-	elif map_height >= 800.0:
+		intro_enemy_pending = false
+	elif not intro_enemy_pending and map_height >= 800.0:
 		since_enemy += 1
 		if since_enemy >= 5 or (since_enemy >= 3 and random.randf() < enemy_chance):
-			since_enemy = 0
 			var host := shortcut if shortcut != null and shortcut.kind == RoofPlatform.Kind.NORMAL else roof
 			_add_enemy(host, _next_enemy(-roof_y))
 
@@ -298,6 +299,7 @@ func _add_enemy(roof: RoofPlatform, species: PaperWisp.Species = PaperWisp.Speci
 	player.add_collision_exception_with(enemy)
 	enemy.add_collision_exception_with(player)
 	enemies.append(enemy)
+	since_enemy = 0
 
 
 func _add_portal(at: Vector2) -> void:
@@ -330,6 +332,7 @@ func _on_portal_entered(portal: Area2D) -> void:
 	map_floor_y = player.position.y + Courier.FEET + 6.0
 	roof_y = map_floor_y
 	row = 0
+	since_enemy = 0
 	route_x = 0.0
 	previous_was_breakable = false
 	item_rejoin_row = -1

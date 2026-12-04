@@ -39,7 +39,7 @@ func _ready() -> void:
 	var actions := VBoxContainer.new()
 	actions.name = "Actions"
 	actions.add_theme_constant_override("separation", 15)
-	_centered(actions, 143.0, 143.0, 344.0)
+	_centered(actions, 201.0, 201.0, 344.0)
 	actions.add_child(_icon(MENU_ICON.Glyph.PLAY, "Играть", SceneRouter.go.bind(SceneRouter.GAME), Vector2(344, 98), true))
 	var shortcuts := HBoxContainer.new()
 	shortcuts.mouse_filter = Control.MOUSE_FILTER_IGNORE

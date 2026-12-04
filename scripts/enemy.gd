@@ -13,6 +13,7 @@ const GLIDE_WARNING := 0.85
 const GLIDE_START := 1.4
 const AREA_HALF_WIDTH := 131.0
 const COURSE_EDGE := 319.0
+const FLIGHT_SPEEDS := [300.0, 330.0, 350.0, 485.0, 530.0, 290.0, 450.0]
 const PALETTE := [
 	Color("#c2a8d7"), Color("#efb893"), Color("#a8c8a9"), Color("#de9fae"),
 	Color("#b2a7d8"), Color("#9fc9bd"), Color("#f0ca8d"),
@@ -45,7 +46,8 @@ func place(platform: RoofPlatform, speed: float, variant: Species = Species.WISP
 		roam_random = RandomNumberGenerator.new()
 		roam_random.seed = roam_seed
 		_next_roam_leg()
-	position = platform.position + _patrol_offset()
+	# Все виды начинают под следующим рядом крыш и набирают высоту в полёте.
+	position = platform.position + Vector2(_patrol_offset().x, -53.0)
 	position.x = clampf(position.x, -COURSE_EDGE, COURSE_EDGE)
 	previous_position = position
 
@@ -72,10 +74,13 @@ func advance(delta: float, player_x: float) -> void:
 	offset.y = clampf(offset.y, -176.0, -37.0)
 	var target := roof.position + offset
 	target.x = clampf(target.x, -COURSE_EDGE, COURSE_EDGE)
-	velocity = (target - position) / delta
+	# Заблокированный участок маршрута не должен превращаться в скачок после освобождения пути.
+	var max_speed: float = FLIGHT_SPEEDS[species] * minf(speed_scale, 1.30)
+	velocity = ((target - position) / delta).limit_length(max_speed)
+	move_and_slide()
+	velocity = (position - previous_position) / delta
 	if absf(velocity.x) > 10.0:
 		facing = signf(velocity.x)
-	move_and_slide()
 	queue_redraw()
 
 
