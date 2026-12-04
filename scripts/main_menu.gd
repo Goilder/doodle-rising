@@ -2,6 +2,7 @@ extends Node
 
 const HERO := preload("res://scripts/menu_art.gd")
 const MENU_ICON := preload("res://scripts/menu_icon.gd")
+const Contract := preload("res://scripts/flight_contract.gd")
 
 var interface_root: Control
 var theme_button: MENU_ICON
@@ -23,12 +24,12 @@ func _ready() -> void:
 	heading.add_theme_constant_override("separation", 0)
 	heading.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_centered(heading, -113.0, -113.0)
-	var title := FlightUI.label("Doodle\nRising", 104, FlightUI.CREAM, true)
-	title.add_theme_constant_override("line_spacing", -23)
+	var title := FlightUI.label("Doodle\nRising", FlightUI.Text.WORDMARK)
+	title.add_theme_constant_override("line_spacing", -8)
 	heading.add_child(title)
 	FlightUI.space(heading, 18)
-	heading.add_child(FlightUI.label("РЕКОРД", 19, FlightUI.SOFT, true))
-	var record := FlightUI.label(str(GameState.best_score), 68, FlightUI.CREAM, true)
+	heading.add_child(FlightUI.label("Рекорд", FlightUI.Text.BODY, FlightUI.SOFT, true))
+	var record := FlightUI.label(str(GameState.best_score), FlightUI.Text.SCORE)
 	record.name = "Record"
 	heading.add_child(record)
 
@@ -40,16 +41,24 @@ func _ready() -> void:
 	actions.name = "Actions"
 	actions.add_theme_constant_override("separation", 15)
 	_centered(actions, 201.0, 201.0, 344.0)
-	actions.add_child(_icon(MENU_ICON.Glyph.PLAY, "Играть", SceneRouter.go.bind(SceneRouter.GAME), Vector2(344, 98), true))
+	actions.add_child(_icon(MENU_ICON.Glyph.PLAY, "Играть", _start_free_flight, Vector2(344, 98), true))
 	var shortcuts := HBoxContainer.new()
 	shortcuts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shortcuts.add_theme_constant_override("separation", 20)
 	actions.add_child(shortcuts)
-	shortcuts.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.go.bind(SceneRouter.SHOP), Vector2(112, 93)))
-	shortcuts.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(112, 93)))
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.open_shop, Vector2(96, 93)))
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.CONTRACTS, "Почтовые заказы", SceneRouter.go.bind(SceneRouter.CONTRACTS), Vector2(96, 93)))
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(96, 93)))
 
 	GameState.appearance_changed.connect(_refresh_theme)
 	_refresh_theme()
+
+
+func _start_free_flight() -> void:
+	if not SceneRouter.transitioning:
+		GameState.selected_contract = Contract.Kind.NONE
+		GameState.selected_world = 0
+		SceneRouter.go(SceneRouter.GAME)
 
 
 func _refresh_theme() -> void:

@@ -1,7 +1,6 @@
 extends RefCounted
 
 const SOURCE := Vector2(0.79, 0.426)
-const TINTS := [Color("#ffe1b3"), Color("#cfd8ff"), Color("#ffd199")]
 
 static var atmosphere_mask: ImageTexture
 static var soft_glow: GradientTexture2D

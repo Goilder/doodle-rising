@@ -1,12 +1,11 @@
 extends Area2D
 
 const SOFT := preload("res://scripts/soft_shape.gd")
-const CREAM := Color("#fff1d2")
-const WARM := Color("#bd6856")
-const GREEN := Color("#407c77")
+const World := preload("res://scripts/world_style.gd")
 const INK := Color("#354758")
 
 var is_box := false
+var biome := 0
 var accepting := false:
 	set(value):
 		accepting = value
@@ -41,25 +40,54 @@ func _draw() -> void:
 
 func _draw_letter() -> void:
 	var center := Vector2(0, sin(age * 3.4) * 3.4)
-	draw_circle(center, 26.0, Color("#ead29c22"), true, -1.0, true)
+	var palette: Dictionary = World.WORLDS[biome]
+	var paper: Color = palette["light"]
+	var seal: Color = palette["accent"]
+	draw_circle(center, 26.0, Color(paper, 0.20), true, -1.0, true)
 	var shadow := Rect2(center + Vector2(-14, -8), Vector2(28, 20))
-	_card(shadow, Color("#ba876b"), 5.0)
-	_card(Rect2(center + Vector2(-14, -10), Vector2(28, 20)), CREAM, 5.0)
+	_card(shadow, seal.darkened(0.23), 5.0)
+	_card(Rect2(center + Vector2(-14, -10), Vector2(28, 20)), paper, 5.0)
 	var flap := PackedVector2Array([center + Vector2(-10, -6), center + Vector2(0, 2), center + Vector2(10, -6)])
-	draw_polyline(flap, WARM, 1.6, true)
-	draw_circle(center + Vector2(0, 2), 3.3, WARM, true, -1.0, true)
+	draw_polyline(flap, seal.darkened(0.20), 1.6, true)
+	draw_circle(center + Vector2(0, 2), 3.3, seal.darkened(0.20), true, -1.0, true)
 
 
 func _draw_box() -> void:
-	var shell := GREEN if accepting else Color("#718297")
+	var palette: Dictionary = World.WORLDS[biome]
+	var accent: Color = palette["accent"]
+	var light: Color = palette["light"]
+	var shell := accent.darkened(0.25) if accepting else accent.lerp(INK, 0.48)
 	if accepting:
-		draw_circle(Vector2.ZERO, 29.0, Color("#a9dac83d"), true, -1.0, true)
+		draw_circle(Vector2.ZERO, 29.0, Color(light, 0.25), true, -1.0, true)
 	_card(Rect2(Vector2(-16, -16), Vector2(32, 38)), shell.darkened(0.22), 9.0)
 	_card(Rect2(Vector2(-16, -19), Vector2(32, 38)), shell, 9.0)
 	_card(Rect2(Vector2(-10, -10), Vector2(20, 6)), INK, 3.0)
-	_card(Rect2(Vector2(-6, 3), Vector2(12, 8)), CREAM, 2.0)
+	_card(Rect2(Vector2(-6, 3), Vector2(12, 8)), light, 2.0)
 	draw_line(Vector2(-3, 5), Vector2(0, 8), shell, 1.1, true)
 	draw_line(Vector2(0, 8), Vector2(3, 5), shell, 1.1, true)
+	_draw_world_roof(light)
+
+
+func _draw_world_roof(tint: Color) -> void:
+	match biome:
+		World.Place.GREENHOUSE, World.Place.GROVE:
+			for offset in [-1.0, 1.0]:
+				SOFT.ellipse(self, Vector2(offset * 9.0, -20.0), Vector2(7.0, 4.0), tint)
+		World.Place.BEACH:
+			for offset in [-10.0, 0.0, 10.0]:
+				draw_circle(Vector2(offset, -19.0), 6.5, tint, true, -1.0, true)
+			draw_arc(Vector2(0, -18), 13.0, PI, TAU, 16, tint, 2.0, true)
+		World.Place.FROST:
+			_card(Rect2(-18, -23, 36, 8), tint, 4.0)
+			for offset in [-11.0, 6.0]:
+				draw_line(Vector2(offset, -16), Vector2(offset + 2.0, -12), tint, 2.2, true)
+		World.Place.OBSERVATORY:
+			draw_arc(Vector2(0, -17), 10.0, PI, TAU, 18, tint, 2.0, true)
+			draw_circle(Vector2(0, -27), 2.6, tint, true, -1.0, true)
+		World.Place.COPPER:
+			draw_line(Vector2(-17, -19), Vector2(17, -19), tint, 2.5, true)
+			for offset in [-12.0, 12.0]:
+				draw_circle(Vector2(offset, -16), 2.0, tint, true, -1.0, true)
 
 
 func _card(bounds: Rect2, tint: Color, radius: float) -> void:

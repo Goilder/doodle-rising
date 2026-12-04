@@ -10,6 +10,9 @@ const WISP := preload("res://scenes/objects/enemy_base.tscn")
 const CHARGE := preload("res://scenes/objects/pickup_boost.tscn")
 const PORTAL := preload("res://scenes/objects/theme_portal.tscn")
 const ThrownLetter := preload("res://scripts/thrown_letter.gd")
+const Contract := preload("res://scripts/flight_contract.gd")
+const World := preload("res://scripts/world_style.gd")
+const PaperMail := preload("res://scripts/paper_mail.gd")
 const DORMANT_ROOFS_PER_KIND := 6
 const TUTORIAL_CENTERS := [0.0, 28.0, -60.0, 48.0, 113.0]
 const ROUTE_EDGE := 252.0
@@ -18,7 +21,7 @@ const SHAKE_DURATION := 0.10
 const THROW_COOLDOWN := 0.32
 const AIM_RANGE := 470.0
 
-enum RouteItem { NONE, LETTER, MAILBOX, CHARGE, PORTAL }
+enum RouteItem { NONE, LETTER, MAILBOX, CHARGE, PORTAL, MAIL_PORTAL, LOCAL_BOOST }
 
 @onready var player: Courier = $World/Courier
 @onready var camera: Camera2D = $Camera
@@ -26,14 +29,14 @@ enum RouteItem { NONE, LETTER, MAILBOX, CHARGE, PORTAL }
 @onready var death_zone: Area2D = $DeathZone
 @onready var fx = $FlightFx
 @onready var hud = $Hud
-@onready var mail = $World/Mail
+@onready var mail: PaperMail = $World/Mail
 
 var random := RandomNumberGenerator.new()
 var roofs: Array[RoofPlatform] = []
 var pool: Array[Array] = [[], [], [], []]
 var enemies: Array[PaperWisp] = []
 var pickups: Array[LiftCharge] = []
-var portals: Array[Area2D] = []
+var portals: Array[ThemePortal] = []
 var thrown_letters: Array[ThrownLetter] = []
 var throw_requested := false
 var throw_cooldown := 0.0
@@ -44,6 +47,7 @@ var row := 0
 var roof_y := 0.0
 var route_x := 0.0
 var next_pickup := 3000.0
+var next_local_boost := 950.0
 var since_enemy := 0
 var intro_enemy_pending := true
 var motion_multiplier := 1.0
@@ -62,6 +66,11 @@ var seen_enemy_species: Array[PaperWisp.Species] = [PaperWisp.Species.WISP]
 func _ready() -> void:
 	GameState.start_run()
 	random.randomize()
+	intro_enemy_pending = GameState.biome_index == World.Place.CITY
+	if not intro_enemy_pending:
+		since_enemy = 2
+	if GameState.flight_contract.kind == Contract.Kind.RELICS:
+		next_local_boost = 680.0
 	next_portal = random.randf_range(1900.0, 3200.0)
 	camera.position.y = -get_viewport_rect().size.y * 0.32
 	camera_goal = camera.position.y
@@ -75,11 +84,14 @@ func _ready() -> void:
 	player.throw_tapped.connect(_request_throw)
 	hud.menu_pressed.connect(_leave_run)
 	mail.status_changed.connect(hud.show_mail_status)
+	mail.contract_status_changed.connect(hud.show_contract_status)
+	mail.cargo_changed.connect(_refresh_mail_steps)
 	mail.delivered.connect(func(at: Vector2) -> void: fx.burst(at, Color("#f7d795"), 1.4))
 	death_zone.body_entered.connect(_on_death_zone_entered)
 	_ensure_roofs()
 	_update_death_zone()
 	hud.refresh()
+	hud.show_contract_status(GameState.flight_contract.status())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -115,20 +127,25 @@ func _physics_process(delta: float) -> void:
 			1:
 				_defeat(enemy)
 			-1:
-				if player.immunity <= 0.0:
-					_end_run()
+				if not player.survives_contact():
+					player.art.play(PaperArt.Gesture.HIT)
+					_end_run("Столкновение с врагом · %s" % PaperWisp.NAMES[enemy.species])
 					return
 
 	GameState.update_height(maxf(0.0, -player.position.y - Courier.FEET))
+	if GameState.flight_contract.kind == Contract.Kind.HEIGHT:
+		var climb := floori(maxf(0.0, map_floor_y - player.position.y - Courier.FEET) / 50.0) * 50
+		if climb > GameState.flight_contract.progress:
+			_record_objective(Contract.Kind.HEIGHT, climb)
 	_update_difficulty()
 	_update_camera(delta)
 	_update_death_zone()
 	if player.position.y + Courier.FEET >= death_zone.position.y:
-		_end_run()
+		_end_run("Курьер упал ниже крыш")
 		return
 	_ensure_roofs()
 	_recycle_below(death_zone.position.y + 180.0)
-	mail.advance(player.position.y, death_zone.position.y + 180.0, row)
+	mail.advance(player.position.y, death_zone.position.y + 180.0, row, delta)
 	for portal in portals.duplicate():
 		if portal.position.y > death_zone.position.y + 180.0:
 			portals.erase(portal)
@@ -147,8 +164,9 @@ func _ensure_roofs() -> void:
 
 
 func _next_gap() -> int:
-	var longest: int = [152, 145, 156][GameState.biome_index]
-	var shortest: int = [112, 108, 116][GameState.biome_index]
+	var gap_range: Vector2i = World.WORLDS[GameState.biome_index]["gap"]
+	var longest := gap_range.y
+	var shortest := gap_range.x
 	# Короткие связки перемежаются более свободными прыжками.
 	var gap := random.randi_range(shortest, longest)
 	if absi(gap - previous_gap) < 12:
@@ -163,9 +181,12 @@ func _spawn_row() -> void:
 		mail.defer_row(row)
 	var item := RouteItem.NONE if rejoin else _item_for_row()
 	var item_side := -1.0 if route_x >= 0.0 else 1.0
+	if (item == RouteItem.MAILBOX or item == RouteItem.MAIL_PORTAL) and not is_zero_approx(mail.route_side):
+		item_side = mail.route_side
+	var mail_step := item == RouteItem.NONE and mail.wants_mail_step(row)
 	var tutorial := row < TUTORIAL_CENTERS.size()
 	var target_x := float(TUTORIAL_CENTERS[row]) if tutorial else random.randf_range(-ROUTE_EDGE, ROUTE_EDGE)
-	if rejoin:
+	if rejoin or mail_step:
 		target_x = random.randf_range(-24.0, 24.0)
 	elif item != RouteItem.NONE:
 		target_x = -item_side * random.randf_range(42.0, 112.0)
@@ -174,7 +195,7 @@ func _spawn_row() -> void:
 
 	# Возврат с боковой платформы идёт через спокойную опору возле центра.
 	route_x = move_toward(route_x, target_x, MAX_ROUTE_STEP)
-	var safe_roof := tutorial or rejoin or item != RouteItem.NONE
+	var safe_roof := tutorial or rejoin or mail_step or item != RouteItem.NONE
 	var kind := RoofPlatform.Kind.NORMAL if safe_roof else _roll_roof()
 	if safe_roof:
 		previous_was_breakable = false
@@ -183,6 +204,10 @@ func _spawn_row() -> void:
 	if item != RouteItem.NONE:
 		_spawn_item_branch(item, item_side)
 		item_rejoin_row = row + 1
+		return
+	if mail_step:
+		var folded := _add_roof(RoofPlatform.Kind.NORMAL, Vector2(mail.route_side * 229.0, roof_y - 19.0), 0.54, true)
+		folded.set_mail_step(mail.route_id, mail.carrying)
 		return
 	if tutorial or rejoin:
 		return
@@ -216,19 +241,28 @@ func _item_for_row() -> RouteItem:
 		return RouteItem.LETTER
 	if mail.wants_box(row):
 		return RouteItem.MAILBOX
-	if row < TUTORIAL_CENTERS.size():
+	if mail.wants_portal(row):
+		return RouteItem.MAIL_PORTAL
+	if row < TUTORIAL_CENTERS.size() or mail.wants_mail_step(row):
 		return RouteItem.NONE
-	if -roof_y >= next_portal:
+	if -roof_y >= next_portal and GameState.unlocked_worlds.size() > 1:
 		return RouteItem.PORTAL
+	if -roof_y >= next_local_boost:
+		return RouteItem.LOCAL_BOOST
 	if -roof_y >= next_pickup:
 		return RouteItem.CHARGE
 	return RouteItem.NONE
 
 
 func _spawn_item_branch(item: RouteItem, side: float) -> void:
-	var at := Vector2(side * random.randf_range(236.0, 260.0), roof_y - 23.0)
+	var contract := GameState.flight_contract
+	var guided := ((item == RouteItem.LETTER or item == RouteItem.MAILBOX)
+		and contract.kind == Contract.Kind.FIRST_LETTER and not contract.completed)
+	var distance := random.randf_range(189.0, 199.0) if guided else random.randf_range(236.0, 260.0)
+	var at := Vector2(side * distance, roof_y - 23.0)
 	var kind := RoofPlatform.Kind.SPRING if item == RouteItem.LETTER else RoofPlatform.Kind.NORMAL
-	var landing := _add_roof(kind, at, random.randf_range(0.58, 0.67), true)
+	var span := 0.78 if guided else random.randf_range(0.58, 0.67)
+	var landing := _add_roof(kind, at, span, true)
 	match item:
 		RouteItem.LETTER:
 			mail.place_letter(landing, row)
@@ -237,9 +271,16 @@ func _spawn_item_branch(item: RouteItem, side: float) -> void:
 		RouteItem.CHARGE:
 			next_pickup = -roof_y + 3000.0
 			_add_pickup(at + Vector2(0, -59))
+		RouteItem.LOCAL_BOOST:
+			var frequent := contract.kind == Contract.Kind.RELICS and not contract.completed
+			next_local_boost = -roof_y + (650.0 if frequent else random.randf_range(930.0, 1420.0))
+			_add_pickup(at + Vector2(0, -59), true)
 		RouteItem.PORTAL:
 			next_portal = -roof_y + random.randf_range(3500.0, 5600.0)
 			_add_portal(at + Vector2(0, -69))
+		RouteItem.MAIL_PORTAL:
+			next_portal = maxf(next_portal, -roof_y + 3500.0)
+			mail.track_portal(_add_portal(at + Vector2(0, -69)))
 
 
 func _roll_roof() -> RoofPlatform.Kind:
@@ -291,6 +332,12 @@ func _add_roof(kind: RoofPlatform.Kind, at: Vector2, width_ratio: float = 1.0, s
 	return roof
 
 
+func _refresh_mail_steps() -> void:
+	for roof in roofs:
+		if roof.mail_route >= 0:
+			roof.set_mail_open(mail.carrying and roof.mail_route == mail.route_id)
+
+
 func _add_enemy(roof: RoofPlatform, species: PaperWisp.Species = PaperWisp.Species.WISP, can_roam := true) -> void:
 	var enemy := WISP.instantiate() as PaperWisp
 	world.add_child(enemy)
@@ -302,19 +349,28 @@ func _add_enemy(roof: RoofPlatform, species: PaperWisp.Species = PaperWisp.Speci
 	since_enemy = 0
 
 
-func _add_portal(at: Vector2) -> void:
-	var portal := PORTAL.instantiate() as Area2D
-	portal.set("destination", (GameState.biome_index + random.randi_range(1, GameState.BIOMES.size() - 1)) % GameState.BIOMES.size())
+func _add_portal(at: Vector2) -> ThemePortal:
+	var targets: Array[int] = []
+	for index in World.WORLDS.size():
+		if index != GameState.biome_index and GameState.is_world_unlocked(index):
+			targets.append(index)
+	if targets.is_empty():
+		return null
+	var portal := PORTAL.instantiate() as ThemePortal
+	portal.destination = targets[random.randi_range(0, targets.size() - 1)]
 	world.add_child(portal)
 	portal.position = at
 	portal.entered.connect(_on_portal_entered, CONNECT_DEFERRED)
 	portals.append(portal)
+	return portal
 
 
-func _on_portal_entered(portal: Area2D) -> void:
+func _on_portal_entered(portal: ThemePortal) -> void:
 	if dead or not is_instance_valid(portal) or not portals.has(portal):
 		return
 	var destination: int = portal.destination
+	if destination == GameState.biome_index or not GameState.is_world_unlocked(destination):
+		return
 	for previous in portals:
 		previous.queue_free()
 	portals.clear()
@@ -329,6 +385,7 @@ func _on_portal_entered(portal: Area2D) -> void:
 	player.position.x = 0.0
 	player.velocity.x = 0.0
 	player.launch()
+	player.art.play(PaperArt.Gesture.PORTAL)
 	map_floor_y = player.position.y + Courier.FEET + 6.0
 	roof_y = map_floor_y
 	row = 0
@@ -341,6 +398,7 @@ func _on_portal_entered(portal: Area2D) -> void:
 	thrown_letters.clear()
 	throw_requested = false
 	next_pickup = -map_floor_y + 900.0
+	next_local_boost = -map_floor_y + 1120.0
 	next_portal = -map_floor_y + random.randf_range(3000.0, 5200.0)
 	mail.start_map()
 	_ensure_roofs()
@@ -348,8 +406,10 @@ func _on_portal_entered(portal: Area2D) -> void:
 	hud.show_biome()
 
 
-func _add_pickup(at: Vector2) -> void:
+func _add_pickup(at: Vector2, local_boost := false) -> void:
 	var pickup := CHARGE.instantiate() as LiftCharge
+	pickup.biome = GameState.biome_index
+	pickup.local_boost = local_boost
 	world.add_child(pickup)
 	pickup.position = at
 	pickup.body_entered.connect(_on_pickup_entered.bind(pickup))
@@ -382,6 +442,7 @@ func _defeat(enemy: PaperWisp) -> void:
 	player.position.y = minf(player.position.y, enemy.position.y - PaperWisp.CONTACT_HALF_HEIGHT - Courier.FEET)
 	player.launch()
 	GameState.award(50, 1)
+	_record_objective(Contract.Kind.PATROL)
 	fx.burst(enemy.position, enemy.pigment().lightened(0.16), 1.4)
 	shake = SHAKE_DURATION
 	_remove_enemy(enemy)
@@ -398,6 +459,7 @@ func _advance_throws(delta: float) -> void:
 		var paper := ThrownLetter.new()
 		world.add_child(paper)
 		paper.launch(player.position, player.art.facing, _aim_target())
+		player.art.play(PaperArt.Gesture.THROW)
 		thrown_letters.append(paper)
 		throw_cooldown = THROW_COOLDOWN
 		throw_requested = false
@@ -414,6 +476,7 @@ func _advance_throws(delta: float) -> void:
 			fx.burst(struck.position, Color("#f5d9b4"), 0.85)
 			if not struck.absorbs_letter():
 				GameState.award(25)
+				_record_objective(Contract.Kind.PATROL)
 				_remove_enemy(struck)
 		if struck != null or paper.age >= ThrownLetter.LIFETIME:
 			paper.queue_free()
@@ -460,11 +523,25 @@ func _on_boosted() -> void:
 func _on_pickup_entered(body: Node2D, pickup: LiftCharge) -> void:
 	if dead or body != player or not pickups.has(pickup):
 		return
-	GameState.award(100, 1)
-	fx.burst(pickup.position, Color("#fde047"), 1.35)
+	if pickup.local_boost:
+		var style: Dictionary = World.WORLDS[pickup.biome]
+		player.apply_local_boost(style["boost"])
+		hud.show_location_notice("%s · %s" % [style["pickup"], World.BOOST_HINTS[style["boost"]]])
+		_record_objective(Contract.Kind.RELICS)
+	else:
+		GameState.award(100, 1)
+	player.art.play(PaperArt.Gesture.PICKUP)
+	fx.burst(pickup.position, pickup.pigment(), 1.35)
 	pickups.erase(pickup)
 	pickup.hide()
 	pickup.queue_free()
+
+
+func _record_objective(kind: Contract.Kind, amount := 1) -> void:
+	var contract := GameState.flight_contract
+	if contract.record_objective(GameState.biome_index, kind, amount):
+		GameState.claim_contract_reward()
+		hud.show_contract_status(contract.status())
 
 
 func _update_difficulty() -> void:
@@ -499,15 +576,15 @@ func _update_death_zone() -> void:
 
 func _on_death_zone_entered(body: Node2D) -> void:
 	if body == player and player.position.y + Courier.FEET >= death_zone.position.y:
-		_end_run()
+		_end_run("Курьер упал ниже крыш")
 
 
-func _end_run() -> void:
+func _end_run(reason: String) -> void:
 	if dead:
 		return
 	dead = true
 	player.clear_touch()
-	GameState.finish_run()
+	GameState.finish_run(reason)
 	SceneRouter.go(SceneRouter.RESULTS)
 
 

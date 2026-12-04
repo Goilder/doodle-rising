@@ -4,6 +4,7 @@ extends Area2D
 signal entered(portal: ThemePortal)
 
 const LIGHT := preload("res://scripts/paper_light.gd")
+const World := preload("res://scripts/world_style.gd")
 
 var age := 0.0
 var destination := 1
@@ -27,7 +28,7 @@ func _on_body_entered(body: Node2D) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.88)
 	var pulse := 1.0 + sin(age * 3.2) * 0.08
-	var tint := Color("#d6b7ef") if destination == 1 else Color("#f0bd95")
+	var tint: Color = World.WORLDS[destination]["light"]
 	if GameState.settings["cinematic_light"]:
 		var radius := Vector2.ONE * (78.0 * pulse)
 		draw_texture_rect(LIGHT.gradient(), Rect2(-radius, radius * 2.0), false, Color(tint, 0.44))

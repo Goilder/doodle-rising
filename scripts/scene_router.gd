@@ -5,9 +5,11 @@ const GAME := "res://scenes/game.tscn"
 const RESULTS := "res://scenes/game_over.tscn"
 const SETTINGS := "res://scenes/settings.tscn"
 const SHOP := "res://scenes/shop.tscn"
+const CONTRACTS := "res://scenes/contracts.tscn"
 
 var cover := ColorRect.new()
 var transitioning := false
+var shop_return := MENU
 
 
 func _ready() -> void:
@@ -18,6 +20,12 @@ func _ready() -> void:
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cover)
 	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func open_shop(previous := MENU) -> void:
+	if not transitioning:
+		shop_return = previous
+		go(SHOP)
 
 
 func go(scene: String) -> void:

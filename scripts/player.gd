@@ -1,6 +1,8 @@
 class_name Courier
 extends CharacterBody2D
 
+const World := preload("res://scripts/world_style.gd")
+
 signal platform_landed(platform: RoofPlatform)
 signal boost_used
 signal throw_tapped
@@ -14,7 +16,6 @@ const FRICTION := 5200.0
 const COYOTE_TIME := 0.10
 const JUMP_BUFFER := 0.12
 const FEET := 24.0
-const ART_SCALE := 0.75
 const TAP_DURATION := 0.24
 const TAP_DISTANCE := 22.0
 
@@ -29,10 +30,13 @@ var touch_elapsed := 0.0
 var boost_requested := false
 var immunity := 0.0
 var trail_time := 0.0
+var tailwind := 0.0
+var shield := 0.0
+var shield_grace := 0.0
+var local_lift := false
 var coyote := 0.0
 var jump_buffer := 0.0
 var queued_bounce := 0.0
-var squash: Tween
 var previous_position := Vector2.ZERO
 var descending := false
 
@@ -79,10 +83,14 @@ func step(delta: float) -> void:
 	touch_elapsed += delta
 	immunity = maxf(0.0, immunity - delta)
 	trail_time = maxf(0.0, trail_time - delta)
+	tailwind = maxf(0.0, tailwind - delta)
+	shield = maxf(0.0, shield - delta)
+	shield_grace = maxf(0.0, shield_grace - delta)
 	GameState.boost_active = immunity > 0.0
 	var axis := _steering()
 	var acceleration := FRICTION if is_zero_approx(axis) else ACCEL
-	velocity.x = move_toward(velocity.x, axis * RUN_SPEED, acceleration * delta)
+	var steering_speed := RUN_SPEED * 1.22 if tailwind > 0.0 else RUN_SPEED
+	velocity.x = move_toward(velocity.x, axis * steering_speed, acceleration * delta)
 	var launched := false
 	if boost_requested and GameState.charge >= 5:
 		GameState.charge = 0
@@ -90,13 +98,18 @@ func step(delta: float) -> void:
 		immunity = 1.5
 		trail_time = 3.0
 		launch(-1600.0)
+		art.play(PaperArt.Gesture.BOOST)
 		boost_used.emit()
 		launched = true
 	boost_requested = false
+	if local_lift and not launched:
+		launch(-1190.0)
+		launched = true
+	local_lift = false
 
 	if queued_bounce < 0.0:
 		if not launched and coyote > 0.0 and jump_buffer > 0.0:
-			launch(queued_bounce, true)
+			launch(queued_bounce)
 			launched = true
 		queued_bounce = 0.0
 	coyote = maxf(0.0, coyote - delta)
@@ -105,6 +118,7 @@ func step(delta: float) -> void:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 	descending = velocity.y > 0.0
 
+	var fall_speed := maxf(0.0, velocity.y)
 	move_and_slide()
 	var half_width := get_viewport_rect().size.x * 0.5
 	var limit := maxf(half_width, 316.0) - 25.0
@@ -117,18 +131,38 @@ func step(delta: float) -> void:
 				queued_bounce = roof.contact()
 				coyote = COYOTE_TIME
 				jump_buffer = JUMP_BUFFER
-				_animate_scale(0.85)
+				art.land(fall_speed)
 				platform_landed.emit(roof)
 				break
 	_update_art(axis)
 
 
-func launch(speed: float = JUMP_VELOCITY, from_roof: bool = false) -> void:
+func launch(speed: float = JUMP_VELOCITY) -> void:
 	velocity.y = speed
 	coyote = 0.0
 	jump_buffer = 0.0
 	queued_bounce = 0.0
-	_animate_scale(1.15, from_roof)
+	art.jump(absf(speed))
+
+
+func apply_local_boost(kind: World.Boost) -> void:
+	match kind:
+		World.Boost.TAILWIND:
+			tailwind = 3.5
+		World.Boost.LIFT:
+			local_lift = true
+		World.Boost.SHIELD:
+			shield = 4.0
+
+
+func survives_contact() -> bool:
+	if immunity > 0.0 or shield_grace > 0.0:
+		return true
+	if shield <= 0.0:
+		return false
+	shield = 0.0
+	shield_grace = 0.5
+	return true
 
 
 func _steering() -> float:
@@ -145,23 +179,11 @@ func _steering() -> float:
 	return 0.0
 
 
-func _animate_scale(y_scale: float, ease_from_landing: bool = false) -> void:
-	if squash != null and squash.is_running():
-		squash.kill()
-	var target := Vector2(2.0 - y_scale, y_scale) * ART_SCALE
-	squash = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if ease_from_landing:
-		squash.tween_property(art, "scale", target, 0.035)
-	else:
-		art.scale = target
-	squash.tween_property(art, "scale", Vector2.ONE * ART_SCALE, 0.15)
-
-
 func _update_art(axis: float) -> void:
 	if absf(axis) > 0.10:
 		art.facing = signf(axis)
 	var target_rotation := velocity.x / RUN_SPEED * 0.13
 	art.rotation = lerpf(art.rotation, target_rotation, 0.2)
 	art.wind = velocity.x
-	art.modulate = Color("#ffeeab") if immunity > 0.0 else Color.WHITE
-	art.queue_redraw()
+	var vertical_speed := velocity.y / (MAX_FALL_SPEED if velocity.y > 0.0 else -JUMP_VELOCITY)
+	art.set_flight(vertical_speed, immunity > 0.0)

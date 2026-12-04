@@ -1,6 +1,6 @@
 extends Button
 
-enum Glyph { PLAY, SHOP, SETTINGS, SUN, MOON }
+enum Glyph { PLAY, SHOP, SETTINGS, SUN, MOON, CONTRACTS }
 
 const SOFT := preload("res://scripts/soft_shape.gd")
 const LIGHT := preload("res://scripts/paper_light.gd")
@@ -33,6 +33,12 @@ func _draw() -> void:
 				Vector2(20, 17), Vector2(-20, 17)], 6.0), ink)
 			var seal := Color("#88bdaa") if GameState.is_light_theme() else Color("#526b70")
 			draw_circle(Vector2(0, 3), 5.2, seal, true, -1.0, true)
+		Glyph.CONTRACTS:
+			var envelope := SOFT.rounded([Vector2(-20, -14), Vector2(20, -14),
+				Vector2(20, 14), Vector2(-20, 14)], 6.0)
+			SOFT.fill(self, envelope, ink)
+			var fold := Color("#88bdaa") if GameState.is_light_theme() else Color("#526b70")
+			draw_polyline(PackedVector2Array([Vector2(-15, -8), Vector2(0, 2), Vector2(15, -8)]), fold, 2.5, true)
 		Glyph.SETTINGS:
 			var gears: Array[Vector2] = []
 			for index in 32:

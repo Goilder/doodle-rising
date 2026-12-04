@@ -6,23 +6,24 @@ signal graphics_changed
 
 const SAVE_PATH := "user://save.cfg"
 const SKINS := preload("res://scripts/courier_skins.gd")
+const Contract := preload("res://scripts/flight_contract.gd")
+const World := preload("res://scripts/world_style.gd")
 const THROW_ACTION := &"throw_letter"
-const POINTS_PER_STAMP := 90
-const STAMPS_PER_DELIVERY := 3
+const POINTS_PER_STAMP := 500
 const DEFAULTS := {
 	"master": 1.0, "music": 0.8, "sfx": 0.9, "control_scheme": 0,
 	"quality": 0, "appearance": 0, "cinematic_light": false,
 }
-const BIOMES := ["Бумажный город", "Лунная оранжерея", "Медный закат"]
 
 var settings := DEFAULTS.duplicate()
 var best_score := 0
 var total_runs := 0
 var unlocked_skins := PackedStringArray([SKINS.CLASSIC])
+var unlocked_worlds := PackedStringArray(["city"])
 var equipped_skin := SKINS.CLASSIC
 var stamps := 0
 var earned_stamps := 0
-var current_biome := BIOMES[0]
+var current_biome: String = World.WORLDS[World.Place.CITY]["name"]
 var biome_index := 0
 var score := 0
 var max_height := 0.0
@@ -32,6 +33,13 @@ var charge := 0
 var boost_active := false
 var new_record := false
 var run_active := false
+var first_delivery_done := false
+var selected_contract := Contract.Kind.NONE
+var selected_world: int = World.Place.CITY
+var flight_contract := Contract.new()
+var finish_reason := ""
+var new_world := -1
+var new_skin := ""
 
 
 func _ready() -> void:
@@ -43,9 +51,15 @@ func _ready() -> void:
 		return
 	best_score = maxi(0, int(config.get_value("progress", "best_score", 0)))
 	total_runs = maxi(0, int(config.get_value("progress", "total_runs", 0)))
+	first_delivery_done = bool(config.get_value("progress", "first_delivery_done", false))
 	unlocked_skins = PackedStringArray(config.get_value("progress", "unlocked_skins", unlocked_skins))
 	if not unlocked_skins.has(SKINS.CLASSIC):
 		unlocked_skins.append(SKINS.CLASSIC)
+	var saved_worlds := PackedStringArray(config.get_value("progress", "unlocked_worlds", unlocked_worlds))
+	for world in World.WORLDS:
+		var id: String = world["id"]
+		if saved_worlds.has(id) and not unlocked_worlds.has(id):
+			unlocked_worlds.append(id)
 	var saved_skin := str(config.get_value("progress", "equipped_skin", SKINS.CLASSIC))
 	if SKINS.CATALOG.has(saved_skin) and unlocked_skins.has(saved_skin):
 		equipped_skin = saved_skin
@@ -103,7 +117,17 @@ func toggle_cinematic_light() -> void:
 
 
 func start_run() -> void:
-	change_biome(0)
+	var kind := selected_contract if can_start_contract(selected_contract) else Contract.Kind.NONE
+	var start := selected_world if is_world_unlocked(selected_world) else int(World.Place.CITY)
+	if kind == Contract.Kind.NONE and start == World.Place.CITY and not first_delivery_done:
+		kind = Contract.Kind.FIRST_LETTER
+	if kind != Contract.Kind.NONE:
+		start = int(Contract.BRIEFS[kind]["begin"])
+	flight_contract = Contract.new(kind)
+	finish_reason = ""
+	new_world = -1
+	new_skin = ""
+	change_biome(start)
 	score = 0
 	max_height = 0.0
 	bonuses = 0
@@ -116,9 +140,37 @@ func start_run() -> void:
 
 
 func change_biome(index: int) -> void:
-	biome_index = posmod(index, BIOMES.size())
-	current_biome = BIOMES[biome_index]
+	if not is_world_unlocked(index):
+		return
+	biome_index = index
+	current_biome = World.WORLDS[biome_index]["name"]
 	biome_changed.emit()
+
+
+func is_world_unlocked(index: int) -> bool:
+	return index >= 0 and index < World.WORLDS.size() and unlocked_worlds.has(World.WORLDS[index]["id"])
+
+
+func can_start_contract(kind: Contract.Kind) -> bool:
+	return Contract.BRIEFS.has(kind) and is_world_unlocked(Contract.BRIEFS[kind]["begin"])
+
+
+func claim_contract_reward() -> void:
+	if not flight_contract.completed:
+		return
+	var destination := flight_contract.reward_world()
+	var skin := flight_contract.reward_skin()
+	var changed := false
+	if destination >= 0 and not is_world_unlocked(destination):
+		unlocked_worlds.append(World.WORLDS[destination]["id"])
+		new_world = destination
+		changed = true
+	if not skin.is_empty() and not unlocked_skins.has(skin):
+		unlocked_skins.append(skin)
+		new_skin = skin
+		changed = true
+	if changed:
+		save_progress()
 
 
 func update_height(height: float) -> void:
@@ -132,15 +184,17 @@ func award(points: int, charges: int = 0) -> void:
 	update_height(max_height)
 
 
-func finish_run() -> void:
+func finish_run(reason := "") -> void:
 	if not run_active:
 		return
 	run_active = false
+	finish_reason = reason
 	boost_active = false
 	total_runs += 1
 	new_record = score > best_score
 	best_score = maxi(best_score, score)
-	earned_stamps = floori(float(score) / POINTS_PER_STAMP) + delivered_letters * STAMPS_PER_DELIVERY
+	claim_contract_reward()
+	earned_stamps = floori(float(score) / POINTS_PER_STAMP)
 	stamps += earned_stamps
 	save_progress()
 
@@ -152,7 +206,7 @@ func select_skin(id: String) -> Error:
 		return OK
 	var was_owned := unlocked_skins.has(id)
 	var price := 0 if was_owned else int(SKINS.CATALOG[id]["price"])
-	if stamps < price:
+	if price < 0 or stamps < price:
 		return ERR_UNAVAILABLE
 	var previous_skin := equipped_skin
 	if not was_owned:
@@ -172,7 +226,9 @@ func save_progress() -> Error:
 	var config := ConfigFile.new()
 	config.set_value("progress", "best_score", best_score)
 	config.set_value("progress", "total_runs", total_runs)
+	config.set_value("progress", "first_delivery_done", first_delivery_done)
 	config.set_value("progress", "unlocked_skins", unlocked_skins)
+	config.set_value("progress", "unlocked_worlds", unlocked_worlds)
 	config.set_value("progress", "equipped_skin", equipped_skin)
 	config.set_value("progress", "stamps", stamps)
 	for key in settings:

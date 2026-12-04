@@ -1,5 +1,19 @@
-[gd_resource type="Theme" format=3]
+[gd_resource type="Theme" load_steps=4 format=3]
+
+[ext_resource type="FontFile" path="res://ui/fonts/GolosText.ttf" id="1"]
+
+[sub_resource type="FontVariation" id="Medium"]
+base_font = ExtResource("1")
+variation_opentype = {2003265652: 550.0}
+
+[sub_resource type="FontVariation" id="Bold"]
+base_font = ExtResource("1")
+variation_opentype = {2003265652: 730.0}
 
 [resource]
-default_font_size = 27
+default_font = ExtResource("1")
+default_font_size = 26
+Button/fonts/font = SubResource("Medium")
+OptionButton/fonts/font = SubResource("Medium")
+StrongLabel/fonts/font = SubResource("Bold")
 VBoxContainer/constants/separation = 13

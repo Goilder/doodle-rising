@@ -6,6 +6,19 @@ const SOFT := &"MutedLabel"
 const CREAM := &"Label"
 const MINT := &"AccentLabel"
 const PEACH := &"WarmLabel"
+const BOLD := &"StrongLabel"
+const CARD := &"PanelContainer"
+const INSET := &"DockSurface"
+const BADGE := &"MetricSurface"
+const GAP := 16
+const SMALL_GAP := 8
+const BUTTON_RADIUS := 25
+const CARD_RADIUS := 32
+const BADGE_RADIUS := 21
+
+enum Text { BODY, CAPTION, SECTION, TITLE, SCORE, STAT, WORDMARK }
+
+const TEXT_SIZES: Array[int] = [23, 21, 33, 54, 68, 36, 104]
 
 static var appearances: Dictionary = {}
 
@@ -22,15 +35,21 @@ static func layer(parent: Node, name: String = "Overlay") -> Control:
 	canvas.name = name
 	canvas.layer = 5
 	parent.add_child(canvas)
-	var root := Control.new()
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = appearance_theme()
+	var root := root_control()
 	canvas.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return root
 
 
-static func layout(parent: Control, dims: Vector2, separation: int = 16) -> VBoxContainer:
+static func root_control() -> Control:
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	root.theme = appearance_theme()
+	return root
+
+
+static func layout(parent: Control, dims := Vector2(510, 0), separation := GAP) -> VBoxContainer:
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(center)
@@ -43,23 +62,20 @@ static func layout(parent: Control, dims: Vector2, separation: int = 16) -> VBox
 	return column
 
 
-static func label(copy: String, size: int = 26, tone: StringName = CREAM, heavy: bool = false) -> Label:
+static func label(copy: String, role := Text.BODY, tone: StringName = CREAM, emphasis := false) -> Label:
 	var component := Label.new()
 	component.text = copy
 	component.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	component.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if tone != CREAM:
 		component.theme_type_variation = tone
-	component.add_theme_font_size_override("font_size", size)
-	if heavy:
-		var font := FontVariation.new()
-		font.base_font = THEME.get_font("font", "Label")
-		font.variation_embolden = 0.75
-		component.add_theme_font_override("font", font)
+	component.add_theme_font_size_override("font_size", TEXT_SIZES[role])
+	if emphasis or role >= Text.SECTION:
+		component.add_theme_font_override("font", THEME.get_font(&"font", BOLD))
 	return component
 
 
-static func button(copy: String, action: Callable, primary: bool = false, height: int = 76) -> Button:
+static func button(copy: String, action: Callable, primary := false, height := 72) -> Button:
 	var component := Button.new()
 	component.text = copy
 	component.custom_minimum_size.y = height
@@ -70,10 +86,10 @@ static func button(copy: String, action: Callable, primary: bool = false, height
 	return component
 
 
-static func panel(parent: Control, style: StringName = &"PanelContainer") -> PanelContainer:
+static func panel(parent: Control, style := CARD) -> PanelContainer:
 	var frame := PanelContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if style != &"PanelContainer":
+	if style != CARD:
 		frame.theme_type_variation = style
 	parent.add_child(frame)
 	return frame
@@ -88,15 +104,16 @@ static func space(parent: Control, height: int) -> void:
 
 static func _make_theme(daylight: bool) -> Theme:
 	var theme := THEME.duplicate() as Theme
-	var text := Color("#212e40") if daylight else Color("#fff5e8")
-	var muted := Color("#435269") if daylight else Color("#becbdb")
-	var accent := Color("#1b6056") if daylight else Color("#c1ead6")
-	var warm := Color("#7d4438") if daylight else Color("#f6c6ab")
-	var glass := Color(0.98, 0.98, 1.0, 0.91) if daylight else Color(0.15, 0.18, 0.25, 0.90)
-	var bevel := Color(1.0, 1.0, 1.0, 0.90) if daylight else Color(0.86, 0.93, 1.0, 0.31)
-	var shadow := Color(0.25, 0.30, 0.40, 0.16) if daylight else Color(0.03, 0.05, 0.10, 0.28)
-	var action := Color("#24695e") if daylight else Color("#c5ebd7")
-	var action_text := Color("#ffffff") if daylight else Color("#1b3832")
+	var text := Color("#253444") if daylight else Color("#fff4e3")
+	var muted := Color("#44566a") if daylight else Color("#c3cdda")
+	var accent := Color("#216356") if daylight else Color("#bfe9d2")
+	var warm := Color("#844937") if daylight else Color("#f5c5a5")
+	var paper := Color("#fbf5ebed") if daylight else Color("#242d3bec")
+	var inset := Color("#eadfd3ea") if daylight else Color("#323a49ea")
+	var bevel := Color("#fffcf5d6") if daylight else Color("#e3e1ee38")
+	var shadow := Color("#23304129") if daylight else Color("#0d101949")
+	var action := Color("#256859") if daylight else Color("#bfe8cf")
+	var action_text := Color("#fffaf3") if daylight else Color("#233c34")
 
 	theme.set_color("font_color", CREAM, text)
 	for tone in [SOFT, MINT, PEACH]:
@@ -108,47 +125,47 @@ static func _make_theme(daylight: bool) -> Theme:
 	theme.set_type_variation("PrimaryButton", "Button")
 	theme.set_type_variation("MenuPlay", "PrimaryButton")
 	theme.set_type_variation("MenuIcon", "Button")
-	_paint_button(theme, "Button", glass, text, muted, accent, bevel, shadow, false)
-	_paint_button(theme, "PrimaryButton", action, action_text, muted, accent, bevel, shadow, true)
-	_paint_button(theme, "MenuPlay", action, action_text, muted, accent, Color.TRANSPARENT, shadow, true)
+	theme.set_type_variation("CompactButton", "Button")
+	_paint_button(theme, "Button", paper, text, muted, accent, bevel, shadow)
+	_paint_button(theme, "PrimaryButton", action, action_text, muted, accent, Color.TRANSPARENT, shadow)
+	_paint_button(theme, "MenuPlay", action, action_text, muted, accent, Color.TRANSPARENT, shadow, 48)
+	_paint_button(theme, "OptionButton", inset, text, muted, accent, Color.TRANSPARENT, Color.TRANSPARENT)
+	theme.set_font_size("font_size", "CompactButton", TEXT_SIZES[Text.CAPTION])
+	_paint_button(theme, "CompactButton", inset, text, muted, accent, Color.TRANSPARENT, Color.TRANSPARENT, BADGE_RADIUS, Vector2(13, 9))
 	theme.set_stylebox("normal", "MenuIcon", StyleBoxEmpty.new())
-	theme.set_stylebox("hover", "MenuIcon", _surface(Color(glass, 0.22), Color.TRANSPARENT, Color.TRANSPARENT, 38, Vector2.ZERO))
-	theme.set_stylebox("pressed", "MenuIcon", _surface(Color(glass, 0.44), Color.TRANSPARENT, Color.TRANSPARENT, 38, Vector2.ZERO))
-	_paint_button(theme, "OptionButton", glass, text, muted, accent, bevel, shadow, false)
+	theme.set_stylebox("hover", "MenuIcon", _surface(Color(paper, 0.34), Color.TRANSPARENT, Color.TRANSPARENT, BUTTON_RADIUS, Vector2.ZERO))
+	theme.set_stylebox("pressed", "MenuIcon", _surface(Color(paper, 0.56), Color.TRANSPARENT, Color.TRANSPARENT, BUTTON_RADIUS, Vector2.ZERO))
 
-	theme.set_stylebox("panel", "PanelContainer", _surface(glass, bevel, shadow, 36, Vector2(26, 22)))
-	theme.set_type_variation("DockSurface", "PanelContainer")
-	theme.set_stylebox("panel", "DockSurface", _surface(glass, bevel, shadow, 42, Vector2(16, 15)))
-	theme.set_type_variation("MetricSurface", "PanelContainer")
-	theme.set_stylebox("panel", "MetricSurface", _surface(glass, bevel, shadow, 32, Vector2(17, 12)))
+	theme.set_stylebox("panel", CARD, _surface(paper, bevel, shadow, CARD_RADIUS, Vector2(24, 21)))
+	theme.set_type_variation(INSET, CARD)
+	theme.set_stylebox("panel", INSET, _surface(paper, bevel, shadow, CARD_RADIUS, Vector2(16, 14)))
+	theme.set_type_variation(BADGE, CARD)
+	theme.set_stylebox("panel", BADGE, _surface(paper, bevel, shadow, BADGE_RADIUS, Vector2(17, 11)))
 
-	var popup := Color("#f5f7fb") if daylight else Color("#252e3d")
-	theme.set_stylebox("panel", "PopupMenu", _surface(popup, bevel, shadow, 24, Vector2(14, 12)))
-	theme.set_stylebox("hover", "PopupMenu", _surface(popup.lightened(0.10), Color.TRANSPARENT, Color.TRANSPARENT, 15, Vector2(10, 5)))
+	var popup := Color(paper, 1.0)
+	theme.set_stylebox("panel", "TooltipPanel", _surface(popup, bevel, shadow, 14, Vector2(12, 8)))
+	theme.set_color("font_color", "TooltipLabel", text)
+	theme.set_font_size("font_size", "TooltipLabel", 21)
+	theme.set_stylebox("panel", "PopupMenu", _surface(popup, bevel, shadow, BUTTON_RADIUS, Vector2(14, 12)))
+	theme.set_stylebox("hover", "PopupMenu", _surface(inset, Color.TRANSPARENT, Color.TRANSPARENT, 14, Vector2(10, 5)))
 	theme.set_color("font_color", "PopupMenu", text)
 	theme.set_color("font_hover_color", "PopupMenu", text)
 	theme.set_color("font_accelerator_color", "PopupMenu", muted)
 	theme.set_stylebox("slider", "HSlider", _surface(Color(muted, 0.36), Color.TRANSPARENT, Color.TRANSPARENT, 8, Vector2(5, 4)))
 	theme.set_stylebox("grabber_area", "HSlider", _surface(accent, Color.TRANSPARENT, Color.TRANSPARENT, 8, Vector2(5, 4)))
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _surface(accent, Color.TRANSPARENT, Color.TRANSPARENT, 8, Vector2(5, 4)))
+	theme.set_icon("grabber", "HSlider", _knob(popup, accent))
+	theme.set_icon("grabber_highlight", "HSlider", _knob(action_text, action))
 	return theme
 
 
 static func _paint_button(theme: Theme, type: StringName, fill: Color, text: Color, muted: Color,
-		focus: Color, bevel: Color, shadow: Color, primary: bool) -> void:
-	var radius := 38
-	match type:
-		&"OptionButton":
-			radius = 29
-		&"MenuPlay":
-			radius = 52
-	var padding := Vector2(21, 12)
+		focus: Color, bevel: Color, shadow: Color, radius := BUTTON_RADIUS, padding := Vector2(21, 12)) -> void:
 	var button_shadow := Color(shadow, shadow.a * 0.60)
 	theme.set_stylebox("normal", type, _surface(fill, bevel, button_shadow, radius, padding))
 	theme.set_stylebox("hover", type, _surface(fill.lightened(0.08), bevel, button_shadow, radius, padding))
 	theme.set_stylebox("pressed", type, _surface(fill.darkened(0.09), bevel, Color.TRANSPARENT, radius, padding))
-	var inactive := appearance_inactive() if primary else fill
-	theme.set_stylebox("disabled", type, _surface(inactive, bevel, Color.TRANSPARENT, radius, padding))
+	theme.set_stylebox("disabled", type, _surface(appearance_inactive(), Color.TRANSPARENT, Color.TRANSPARENT, radius, padding))
 	var ring := _surface(Color.TRANSPARENT, focus, Color.TRANSPARENT, radius, padding)
 	ring.set_border_width_all(2)
 	theme.set_stylebox("focus", type, ring)
@@ -160,6 +177,16 @@ static func _paint_button(theme: Theme, type: StringName, fill: Color, text: Col
 		theme.set_constant("arrow_margin", type, 16)
 
 
+static func _knob(inside: Color, rim: Color) -> Texture2D:
+	var image := Image.create_empty(22, 22, false, Image.FORMAT_RGBA8)
+	for y in image.get_height():
+		for x in image.get_width():
+			var distance := Vector2(x, y).distance_to(Vector2(10.5, 10.5))
+			var tint := inside.lerp(rim, smoothstep(7.0, 8.5, distance))
+			image.set_pixel(x, y, Color(tint, 1.0 - smoothstep(9.0, 10.5, distance)))
+	return ImageTexture.create_from_image(image)
+
+
 static func appearance_inactive() -> Color:
 	return Color("#dae2e7") if GameState.is_light_theme() else Color("#303949")
 
@@ -167,11 +194,11 @@ static func appearance_inactive() -> Color:
 static func _surface(fill: Color, bevel: Color, shadow: Color, radius: int, margin: Vector2) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
-	style.corner_detail = 12
+	style.corner_detail = 16
+	style.anti_aliasing_size = 1.6
 	style.set_corner_radius_all(radius)
 	style.border_color = bevel
 	style.set_border_width_all(1 if bevel.a > 0 else 0)
-	style.border_width_top = 2 if bevel.a > 0 else 0
 	style.shadow_color = shadow
 	style.shadow_size = 6 if shadow.a > 0 else 0
 	style.shadow_offset = Vector2(0, 3)

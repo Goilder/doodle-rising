@@ -1,9 +1,12 @@
 extends Node2D
 
 signal status_changed(message: String, transient: bool)
+signal contract_status_changed(message: String)
 signal delivered(at: Vector2)
+signal cargo_changed
 
 const Marker := preload("res://scripts/mail_marker.gd")
+const Contract := preload("res://scripts/flight_contract.gd")
 const FIRST_LETTER_ROW := 5
 const BOX_DISTANCE := 3
 const DELIVERY_POINTS := 150
@@ -11,11 +14,20 @@ const DELIVERY_CHARGE := 2
 
 var letter_row := FIRST_LETTER_ROW
 var box_row := -1
+var portal_row := -1
 var carrying := false
+var crossed_portal := false
+var carried_seconds := 0.0
+var last_seconds_left := -1
 var next_spawn_row := 0
 var letter: Marker
 var box: Marker
+var post_portal: ThemePortal
 var letter_hint_shown := false
+var route_id := 0
+var route_start := -1
+var route_end := -1
+var route_side := 0.0
 
 
 func wants_letter(row: int) -> bool:
@@ -26,16 +38,36 @@ func wants_box(row: int) -> bool:
 	return row == box_row
 
 
+func wants_portal(row: int) -> bool:
+	return row == portal_row
+
+
+func wants_mail_step(row: int) -> bool:
+	return row > route_start and row < route_end
+
+
 func defer_row(row: int) -> void:
 	if wants_letter(row):
 		letter_row += 1
 	if wants_box(row):
 		box_row += 1
+		route_end = box_row
+	if wants_portal(row):
+		portal_row += 1
+		route_end = portal_row
 
 
 func place_letter(roof: RoofPlatform, row: int) -> void:
 	letter_row = -1
-	box_row = row + BOX_DISTANCE
+	route_id += 1
+	route_start = row
+	route_end = row + BOX_DISTANCE
+	route_side = signf(roof.position.x)
+	var contract := GameState.flight_contract
+	if contract.kind == Contract.Kind.PORTAL and not contract.completed:
+		portal_row = row + BOX_DISTANCE
+	else:
+		box_row = row + BOX_DISTANCE
 	letter = _add_marker(roof.position + Vector2(0, -49), false)
 	letter.body_entered.connect(_take_letter.bind(letter), CONNECT_DEFERRED)
 
@@ -47,9 +79,15 @@ func place_box(roof: RoofPlatform, row: int) -> void:
 	box.body_entered.connect(_deliver.bind(box, row), CONNECT_DEFERRED)
 
 
+func track_portal(portal: ThemePortal) -> void:
+	portal_row = -1
+	post_portal = portal
+
+
 func _add_marker(at: Vector2, postbox: bool) -> Marker:
 	var marker := Marker.new()
 	marker.is_box = postbox
+	marker.biome = GameState.biome_index
 	marker.position = at
 	add_child(marker)
 	return marker
@@ -61,30 +99,45 @@ func _take_letter(body: Node2D, marker: Marker) -> void:
 	letter.queue_free()
 	letter = null
 	carrying = true
+	cargo_changed.emit()
+	(body as Courier).art.play(PaperArt.Gesture.PICKUP)
+	crossed_portal = false
+	carried_seconds = 0.0
 	if box != null:
 		box.accepting = true
-	status_changed.emit("Письмо в пути · Найди ящик", false)
+	var use_portal := portal_row >= 0 or is_instance_valid(post_portal)
+	status_changed.emit("Ступени раскрыты · К порталу" if use_portal else "Ступени раскрыты · К ящику", false)
+	_refresh_contract()
 
 
 func _deliver(body: Node2D, marker: Marker, row: int) -> void:
 	if not GameState.run_active or not body is Courier or not carrying or marker != box:
 		return
 	var at := box.position
+	(body as Courier).art.play(PaperArt.Gesture.DELIVER)
 	var added_charge := mini(5 - GameState.charge, DELIVERY_CHARGE)
 	GameState.award(DELIVERY_POINTS, DELIVERY_CHARGE)
 	GameState.delivered_letters += 1
+	GameState.first_delivery_done = true
+	GameState.flight_contract.record_delivery(carried_seconds, crossed_portal)
+	GameState.claim_contract_reward()
 	_clear_markers()
 	carrying = false
+	cargo_changed.emit()
 	letter_row = maxi(next_spawn_row + 1, row + 9)
 	var message := "Доставлено · +%d очков" % DELIVERY_POINTS
 	if added_charge > 0:
 		message += " · +%d к заряду" % added_charge
 	status_changed.emit(message, true)
+	_refresh_contract(true)
 	delivered.emit(at)
 
 
-func advance(player_y: float, bottom: float, next_row: int) -> void:
+func advance(player_y: float, bottom: float, next_row: int, delta: float) -> void:
 	next_spawn_row = next_row
+	if carrying:
+		carried_seconds += delta
+		_refresh_contract()
 	if letter != null:
 		if letter.position.y > bottom:
 			letter.queue_free()
@@ -92,22 +145,46 @@ func advance(player_y: float, bottom: float, next_row: int) -> void:
 			status_changed.emit("", false)
 		elif not letter_hint_shown and player_y - letter.position.y < 395.0:
 			letter_hint_shown = true
-			status_changed.emit("Письмо на боковой крыше", false)
+			status_changed.emit("Письмо откроет боковой путь", false)
 	if box != null and (box.position.y > bottom or player_y < box.position.y - 245.0):
-		var missed_delivery := carrying
-		_clear_markers()
-		carrying = false
-		letter_row = next_row + 3
-		status_changed.emit("Ящик пропущен" if missed_delivery else "", missed_delivery)
+		_miss_delivery("Ящик пропущен")
+	elif is_instance_valid(post_portal) and (post_portal.position.y > bottom or player_y < post_portal.position.y - 245.0):
+		_miss_delivery("Портал пропущен")
+
+
+func _miss_delivery(message: String) -> void:
+	var had_letter := carrying
+	_clear_markers()
+	carrying = false
+	cargo_changed.emit()
+	letter_row = next_spawn_row + 3
+	GameState.flight_contract.record_miss()
+	status_changed.emit(message if had_letter else "", had_letter)
+	_refresh_contract(true)
+
+
+func _refresh_contract(force := false) -> void:
+	var contract := GameState.flight_contract
+	var seconds_left := -1
+	if carrying and contract.kind == Contract.Kind.EXPRESS and not contract.completed:
+		seconds_left = maxi(0, ceili(Contract.EXPRESS_SECONDS - carried_seconds))
+	if force or seconds_left != last_seconds_left:
+		last_seconds_left = seconds_left
+		contract_status_changed.emit(contract.status(seconds_left))
 
 
 func start_map() -> void:
 	_clear_markers()
 	next_spawn_row = 0
 	if carrying:
+		crossed_portal = true
 		letter_row = -1
 		box_row = 3
-		status_changed.emit("Письмо в пути · Ящик на новой карте", false)
+		route_id += 1
+		route_start = 0
+		route_end = box_row
+		route_side = 1.0
+		status_changed.emit("Ступени раскрыты · К ящику", false)
 	else:
 		letter_row = FIRST_LETTER_ROW
 		status_changed.emit("", false)
@@ -121,4 +198,9 @@ func _clear_markers() -> void:
 	letter = null
 	box = null
 	box_row = -1
+	post_portal = null
+	portal_row = -1
 	letter_hint_shown = false
+	route_start = -1
+	route_end = -1
+	route_side = 0.0

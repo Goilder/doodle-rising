@@ -4,17 +4,18 @@ const ROOF := preload("res://scenes/objects/platform_base.tscn")
 
 var courier := PaperArt.new()
 var age := 0.0
-var animate := true
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	animate = int(GameState.settings["quality"]) != 2
+	var animate := int(GameState.settings["quality"]) != 2
 	var roof := ROOF.instantiate() as RoofPlatform
 	roof.position = Vector2(225, 238)
 	roof.scale = Vector2(1.13, 1.02)
 	add_child(roof)
 	add_child(courier)
+	courier.set_process(animate)
+	set_process(animate)
 	courier.skin_id = GameState.equipped_skin
 	courier.position = Vector2(size.x * 0.5 - 4.0, 130)
 	resized.connect(_center_art)
@@ -30,10 +31,9 @@ func _center_art() -> void:
 
 
 func _process(delta: float) -> void:
-	if animate:
-		age += delta
-		courier.position.y = 130.0 + sin(age * 2.0) * 9.0
-		courier.rotation = -0.13 + sin(age * 1.4) * 0.042
+	age = fposmod(age + delta, TAU * 5.0)
+	courier.position.y = 130.0 + sin(age * 2.0) * 9.0
+	courier.rotation = -0.13 + sin(age * 1.4) * 0.042
 
 
 func _draw() -> void:

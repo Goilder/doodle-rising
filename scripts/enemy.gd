@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 enum Species { WISP, MOTH, BUD, KITE, GLIDER, SHELL, LANTERN }
 
+const NAMES := ["патрульный", "моль", "росток", "змей", "планёр", "панцирник", "фонарик"]
 const PATROL_SPEED := 120.0
 const PATROL_RANGE := 76.0
 const CONTACT_HALF_WIDTH := 21.0
@@ -20,8 +21,10 @@ const PALETTE := [
 ]
 const INK := Color("#4c405b")
 const SOFT := preload("res://scripts/soft_shape.gd")
+const World := preload("res://scripts/world_style.gd")
 
 var roof: RoofPlatform
+var biome := 0
 var species: Species = Species.WISP
 var age := 0.0
 var speed_scale := 1.0
@@ -39,6 +42,7 @@ var roam_elapsed := 0.0
 
 func place(platform: RoofPlatform, speed: float, variant: Species = Species.WISP, roam_seed := -1) -> void:
 	roof = platform
+	biome = GameState.biome_index
 	species = variant
 	speed_scale = speed
 	armor = 1 if species == Species.SHELL else 0
@@ -97,7 +101,9 @@ func _dive_amount() -> float:
 
 
 func pigment() -> Color:
-	return PALETTE[species]
+	var hue: Color = World.WORLDS[biome]["accent"]
+	var body: Color = PALETTE[species]
+	return body.lerp(hue, 0.19 if biome == World.Place.CITY else 0.61)
 
 
 func absorbs_letter() -> bool:
@@ -154,6 +160,7 @@ func _draw() -> void:
 	var color_fold := color_top.darkened(0.21)
 	var bob := sin(age * 6.0) * 1.7
 	draw_set_transform(Vector2(0, bob), 0.0, Vector2.ONE * ART_SCALE)
+	_draw_world_silhouette(World.WORLDS[biome]["edge"], color_top)
 	match species:
 		Species.MOTH:
 			_draw_moth(color_top, color_fold)
@@ -172,6 +179,36 @@ func _draw() -> void:
 	for x in [-8.0, 8.0]:
 		draw_circle(Vector2(x + facing * 3.0, -4.5), 2.55, INK, true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_world_silhouette(edge: Color, body: Color) -> void:
+	match biome:
+		World.Place.GREENHOUSE:
+			for side in [-1, 1]:
+				_sheet(PackedVector2Array([Vector2(side * 9, -8), Vector2(side * 34, -26), Vector2(side * 35, -7), Vector2(side * 12, 8)]), body.lightened(0.27))
+		World.Place.COPPER:
+			for side in [-1, 1]:
+				var axle := Vector2(side * 24, 11)
+				draw_circle(axle, 9.0, edge, true, -1.0, true)
+				draw_arc(axle, 5.2, 0, TAU, 15, body.lightened(0.34), 2.0, true)
+		World.Place.BEACH:
+			for side in [-1, 1]:
+				var claw := Vector2(side * 35, 3)
+				SOFT.ellipse(self, claw, Vector2(9, 8), body.lightened(0.25))
+				draw_line(claw + Vector2(0, -6), claw + Vector2(side * 6, 0), edge, 2.1, true)
+				draw_line(Vector2(side * 22, 8), claw, edge, 3.2, true)
+		World.Place.FROST:
+			draw_colored_polygon(PackedVector2Array([Vector2(-30, 7), Vector2(-14, -29), Vector2(-4, -12),
+				Vector2(14, -31), Vector2(28, -5), Vector2(24, 13)]), body.lightened(0.40))
+		World.Place.OBSERVATORY:
+			draw_set_transform(Vector2.ZERO, -0.28, Vector2(1.0, 0.52) * ART_SCALE)
+			draw_arc(Vector2.ZERO, 44.0, 0, TAU, 31, body.lightened(0.54), 2.5, true)
+			draw_circle(Vector2(37, 19), 4.5, body.lightened(0.52), true, -1.0, true)
+			draw_set_transform(Vector2(0, sin(age * 6.0) * 1.7), 0, Vector2.ONE * ART_SCALE)
+		World.Place.GROVE:
+			for index in 5:
+				var petal := Vector2.from_angle(index * TAU / 5.0 - PI * 0.5) * 22.0
+				SOFT.ellipse(self, petal, Vector2(14, 11), body.lightened(0.25))
 
 
 func _draw_wisp(top: Color, fold: Color) -> void:
@@ -232,7 +269,8 @@ func _draw_glider(top: Color, fold: Color) -> void:
 
 
 func _draw_shell(top: Color, fold: Color) -> void:
-	SOFT.ellipse(self, Vector2(0, 3), Vector2(28, 17), fold)
+	SOFT.ellipse(self, Vector2(0, 3), Vector2(29, 18), INK)
+	SOFT.ellipse(self, Vector2(0, 3), Vector2(27, 16), fold)
 	SOFT.ellipse(self, Vector2(0, 0), Vector2(26, 17), top)
 	for x in [-18.0, 18.0]:
 		SOFT.ellipse(self, Vector2(x, 15), Vector2(6, 4), fold)
@@ -248,7 +286,8 @@ func _draw_shell(top: Color, fold: Color) -> void:
 func _draw_lantern(top: Color, fold: Color) -> void:
 	var charge := smoothstep(0.25, 0.78, fposmod(age, 2.85))
 	draw_circle(Vector2.ZERO, 24.0 + charge * 9.0, Color(top, 0.14 + charge * 0.14), true, -1.0, true)
-	SOFT.ellipse(self, Vector2(0, 0), Vector2(23, 18), fold)
+	SOFT.ellipse(self, Vector2(0, 0), Vector2(24, 19), INK)
+	SOFT.ellipse(self, Vector2(0, 0), Vector2(22, 17), fold)
 	SOFT.ellipse(self, Vector2(0, -3), Vector2(22, 16), top)
 	for x in [-15.0, 15.0]:
 		draw_arc(Vector2(x * 0.51, -2), 14.0, 4.6 if x < 0 else -1.5,
@@ -262,4 +301,7 @@ func _sheet(points: PackedVector2Array, tint: Color) -> void:
 	var corners: Array[Vector2] = []
 	for point in points:
 		corners.append(point)
-	SOFT.fill(self, SOFT.rounded(corners, 7.0), tint)
+	var outline := SOFT.rounded(corners, 7.0)
+	draw_colored_polygon(outline, tint)
+	outline.append(outline[0])
+	draw_polyline(outline, INK, 2.8, true)

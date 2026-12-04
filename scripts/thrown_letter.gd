@@ -1,6 +1,7 @@
 extends Node2D
 
 const SOFT := preload("res://scripts/soft_shape.gd")
+const World := preload("res://scripts/world_style.gd")
 const LIFETIME := 0.72
 const GUIDED_SPEED := 885.0
 const TURN_RATE := 9.0
@@ -72,5 +73,7 @@ func hit_time(enemy: PaperWisp) -> float:
 
 func _draw() -> void:
 	var shape := SOFT.rounded([Vector2(-9, -6), Vector2(9, -6), Vector2(9, 6), Vector2(-9, 6)], 3.0)
-	SOFT.fill(self, shape, Color("#fff1d2"))
-	draw_polyline(PackedVector2Array([Vector2(-6, -3), Vector2(0, 1), Vector2(6, -3)]), Color("#9b765b"), 1.4, true)
+	var world: Dictionary = World.WORLDS[GameState.biome_index]
+	var crease: Color = world["edge"]
+	SOFT.fill(self, shape, world["light"])
+	draw_polyline(PackedVector2Array([Vector2(-6, -3), Vector2(0, 1), Vector2(6, -3)]), crease.darkened(0.22), 1.4, true)

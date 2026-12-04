@@ -7,9 +7,9 @@ var pending_reset := false
 
 func _ready() -> void:
 	var root := FlightUI.layer(self)
-	var column := FlightUI.layout(root, Vector2(490, 0), 15)
-	column.add_child(FlightUI.label("Настройки", 57, FlightUI.CREAM, true))
-	FlightUI.space(column, 16)
+	var column := FlightUI.layout(root)
+	column.add_child(FlightUI.label("Настройки", FlightUI.Text.TITLE))
+	FlightUI.space(column, FlightUI.SMALL_GAP)
 	var frame := FlightUI.panel(column)
 	var items := VBoxContainer.new()
 	items.add_theme_constant_override("separation", 12)
@@ -20,19 +20,19 @@ func _ready() -> void:
 	_volume_row(items, "Эффекты", "sfx")
 	FlightUI.space(items, 10)
 	_choice_row(items, "Управление", "control_scheme", ["Свайп", "Наклон", "Клавиши"])
-	_choice_row(items, "Качество", "quality", ["Высокое", "Среднее", "Низкое"])
+	_choice_row(items, "Качество графики", "quality", ["Высокое", "Среднее", "Низкое"])
 	FlightUI.space(items, 5)
 	lighting_button = FlightUI.button("", GameState.toggle_cinematic_light, false, 64)
 	lighting_button.name = "CinematicLighting"
 	lighting_button.toggle_mode = true
 	items.add_child(lighting_button)
-	items.add_child(FlightUI.label("Мягкие тени, лучи и блики", 20, FlightUI.SOFT))
+	items.add_child(FlightUI.label("Мягкие тени, лучи и блики", FlightUI.Text.CAPTION, FlightUI.SOFT))
 	GameState.graphics_changed.connect(_refresh_lighting)
 	_refresh_lighting()
 	FlightUI.space(column, 10)
 	reset_button = FlightUI.button("Сбросить рекорд", _reset)
 	column.add_child(reset_button)
-	column.add_child(FlightUI.button("В меню", _back, true))
+	column.add_child(FlightUI.button("В меню", _back))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -44,7 +44,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _volume_row(parent: Control, title: String, setting: String) -> void:
 	var line := HBoxContainer.new()
 	parent.add_child(line)
-	var caption := FlightUI.label(title, 23, FlightUI.SOFT)
+	var caption := FlightUI.label(title, FlightUI.Text.BODY, FlightUI.SOFT)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(caption)
@@ -55,8 +55,8 @@ func _volume_row(parent: Control, title: String, setting: String) -> void:
 	slider.custom_minimum_size = Vector2(125, 38)
 	slider.tooltip_text = title
 	line.add_child(slider)
-	var value := FlightUI.label("%d%%" % roundi(slider.value * 100.0), 21, FlightUI.MINT)
-	value.custom_minimum_size.x = 53
+	var value := FlightUI.label("%d%%" % roundi(slider.value * 100.0), FlightUI.Text.BODY, FlightUI.MINT)
+	value.custom_minimum_size.x = 63
 	line.add_child(value)
 	slider.value_changed.connect(func(level: float) -> void:
 		GameState.settings[setting] = level
@@ -73,13 +73,13 @@ func _volume_row(parent: Control, title: String, setting: String) -> void:
 func _choice_row(parent: Control, title: String, setting: String, options: Array[String]) -> void:
 	var line := HBoxContainer.new()
 	parent.add_child(line)
-	var caption := FlightUI.label(title, 23, FlightUI.SOFT)
+	var caption := FlightUI.label(title, FlightUI.Text.BODY, FlightUI.SOFT)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(caption)
 	var picker := OptionButton.new()
 	picker.custom_minimum_size = Vector2(195, 59)
-	picker.add_theme_font_size_override("font_size", 23)
+	picker.accessibility_name = title
 	for option in options:
 		picker.add_item(option)
 	picker.select(GameState.settings[setting])
@@ -95,7 +95,7 @@ func _choice_row(parent: Control, title: String, setting: String, options: Array
 
 func _refresh_lighting() -> void:
 	var enabled := bool(GameState.settings["cinematic_light"])
-	lighting_button.text = "Киносвет · Вкл." if enabled else "Киносвет · Выкл."
+	lighting_button.text = "Киносвет включён" if enabled else "Киносвет выключен"
 	lighting_button.theme_type_variation = &"PrimaryButton" if enabled else &""
 	lighting_button.set_pressed_no_signal(enabled)
 
