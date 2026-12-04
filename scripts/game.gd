@@ -9,11 +9,16 @@ const ROOFS: Array[PackedScene] = [
 const WISP := preload("res://scenes/objects/enemy_base.tscn")
 const CHARGE := preload("res://scenes/objects/pickup_boost.tscn")
 const PORTAL := preload("res://scenes/objects/theme_portal.tscn")
+const ThrownLetter := preload("res://scripts/thrown_letter.gd")
 const DORMANT_ROOFS_PER_KIND := 6
 const TUTORIAL_CENTERS := [0.0, 28.0, -60.0, 48.0, 113.0]
 const ROUTE_EDGE := 252.0
 const MAX_ROUTE_STEP := 174.0
 const SHAKE_DURATION := 0.10
+const THROW_COOLDOWN := 0.32
+const AIM_RANGE := 470.0
+
+enum RouteItem { NONE, LETTER, MAILBOX, CHARGE, PORTAL }
 
 @onready var player: Courier = $World/Courier
 @onready var camera: Camera2D = $Camera
@@ -21,6 +26,7 @@ const SHAKE_DURATION := 0.10
 @onready var death_zone: Area2D = $DeathZone
 @onready var fx = $FlightFx
 @onready var hud = $Hud
+@onready var mail = $World/Mail
 
 var random := RandomNumberGenerator.new()
 var roofs: Array[RoofPlatform] = []
@@ -28,6 +34,10 @@ var pool: Array[Array] = [[], [], [], []]
 var enemies: Array[PaperWisp] = []
 var pickups: Array[LiftCharge] = []
 var portals: Array[Area2D] = []
+var thrown_letters: Array[ThrownLetter] = []
+var throw_requested := false
+var throw_cooldown := 0.0
+var item_rejoin_row := -1
 var next_portal := 0.0
 var map_floor_y := 0.0
 var row := 0
@@ -60,7 +70,11 @@ func _ready() -> void:
 	player.boost_used.connect(_on_boosted)
 	hud.pause_pressed.connect(_set_paused)
 	hud.boost_pressed.connect(func() -> void: player.boost_requested = true)
+	player.touch_on_field = hud.is_game_surface
+	player.throw_tapped.connect(_request_throw)
 	hud.menu_pressed.connect(_leave_run)
+	mail.status_changed.connect(hud.show_mail_status)
+	mail.delivered.connect(func(at: Vector2) -> void: fx.burst(at, Color("#f7d795"), 1.4))
 	death_zone.body_entered.connect(_on_death_zone_entered)
 	_ensure_roofs()
 	_update_death_zone()
@@ -70,6 +84,13 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not event.is_echo() and not dead:
 		_set_paused()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(GameState.THROW_ACTION) and not event.is_echo():
+		_request_throw()
+		get_viewport().set_input_as_handled()
+	elif (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+			and event.device != InputEvent.DEVICE_ID_EMULATION and hud.is_game_surface(event.position)):
+		_request_throw()
 		get_viewport().set_input_as_handled()
 
 
@@ -85,8 +106,10 @@ func _physics_process(delta: float) -> void:
 	for roof in roofs.duplicate():
 		roof.advance(delta)
 	player.step(delta)
+	for enemy in enemies:
+		enemy.advance(delta, player.position.x)
+	_advance_throws(delta)
 	for enemy in enemies.duplicate():
-		enemy.advance(delta)
 		match enemy.contact_with(player):
 			1:
 				_defeat(enemy)
@@ -104,6 +127,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_ensure_roofs()
 	_recycle_below(death_zone.position.y + 180.0)
+	mail.advance(player.position.y, death_zone.position.y + 180.0, row)
 	for portal in portals.duplicate():
 		if portal.position.y > death_zone.position.y + 180.0:
 			portals.erase(portal)
@@ -122,8 +146,8 @@ func _ensure_roofs() -> void:
 
 
 func _next_gap() -> int:
-	var longest: int = [145, 130, 148][GameState.biome_index]
-	var shortest: int = [86, 82, 95][GameState.biome_index]
+	var longest: int = [152, 145, 156][GameState.biome_index]
+	var shortest: int = [112, 108, 116][GameState.biome_index]
 	# Короткие связки перемежаются более свободными прыжками.
 	var gap := random.randi_range(shortest, longest)
 	if absi(gap - previous_gap) < 12:
@@ -133,50 +157,88 @@ func _next_gap() -> int:
 
 
 func _spawn_row() -> void:
-	if row < TUTORIAL_CENTERS.size():
-		route_x = TUTORIAL_CENTERS[row]
-		_add_roof(RoofPlatform.Kind.NORMAL, Vector2(route_x, roof_y))
+	var rejoin := row == item_rejoin_row
+	if rejoin:
+		mail.defer_row(row)
+	var item := RouteItem.NONE if rejoin else _item_for_row()
+	var item_side := -1.0 if route_x >= 0.0 else 1.0
+	var tutorial := row < TUTORIAL_CENTERS.size()
+	var target_x := float(TUTORIAL_CENTERS[row]) if tutorial else random.randf_range(-ROUTE_EDGE, ROUTE_EDGE)
+	if rejoin:
+		target_x = random.randf_range(-24.0, 24.0)
+	elif item != RouteItem.NONE:
+		target_x = -item_side * random.randf_range(42.0, 112.0)
+	elif not tutorial and random.randf() < 0.20:
+		target_x = clampf(route_x + random.randf_range(-60.0, 60.0), -ROUTE_EDGE, ROUTE_EDGE)
+
+	# Возврат с боковой платформы идёт через спокойную опору возле центра.
+	route_x = move_toward(route_x, target_x, MAX_ROUTE_STEP)
+	var safe_roof := tutorial or rejoin or item != RouteItem.NONE
+	var kind := RoofPlatform.Kind.NORMAL if safe_roof else _roll_roof()
+	if safe_roof:
+		previous_was_breakable = false
+	var span := 1.0 if safe_roof else random.randf_range(0.73, 1.03)
+	var roof := _add_roof(kind, Vector2(route_x, roof_y), span)
+	if item != RouteItem.NONE:
+		_spawn_item_branch(item, item_side)
+		item_rejoin_row = row + 1
+		return
+	if tutorial or rejoin:
 		return
 
-	var target_x := random.randf_range(-ROUTE_EDGE, ROUTE_EDGE)
-	if random.randf() < 0.20:
-		target_x = clampf(route_x + random.randf_range(-60.0, 60.0), -ROUTE_EDGE, ROUTE_EDGE)
-	# Основная опора остаётся достижимой даже между двумя движущимися крышами.
-	route_x = move_toward(route_x, target_x, MAX_ROUTE_STEP)
-	var kind := _roll_roof()
-	var roof := _add_roof(kind, Vector2(route_x, roof_y), random.randf_range(0.73, 1.03))
+	var first_enemy_row := GameState.biome_index == 0 and row == TUTORIAL_CENTERS.size() + 2
 	var shortcut: RoofPlatform
-	var first_fork := row == TUTORIAL_CENTERS.size()
-	var second_fork := row == TUTORIAL_CENTERS.size() + 1
-	if first_fork or second_fork or random.randf() < 0.52:
-		var spring := first_fork or (not second_fork and random.randf() < 0.32)
-		var alternate_kind := RoofPlatform.Kind.SPRING if spring else RoofPlatform.Kind.NORMAL
-		var reach := random.randf_range(172.0, 252.0)
-		var direction := -1.0 if route_x > 0.0 else 1.0
-		if absf(route_x) < 32.0 and random.randf() < 0.5:
-			direction = -direction
+	if first_enemy_row or random.randf() < 0.52:
+		var alternate_kind := RoofPlatform.Kind.SPRING if not first_enemy_row and random.randf() < 0.32 else RoofPlatform.Kind.NORMAL
+		var span_side := random.randf_range(0.49, 0.69)
+		var drift := roof.motion_span if kind == RoofPlatform.Kind.MOVING else 0.0
+		var minimum := RoofPlatform.HALF_WIDTH * (span + span_side) + drift + 24.0
+		var reach := maxf(random.randf_range(200.0, 253.0), minimum)
+		var direction := -1.0 if route_x >= 0.0 else 1.0
 		var fork_x := clampf(route_x + direction * reach, -277.0, 277.0)
-		var fork_y := roof_y + random.randf_range(-18.0, 27.0)
-		shortcut = _add_roof(alternate_kind, Vector2(fork_x, fork_y), random.randf_range(0.49, 0.69), true)
+		var fork_y := roof_y + random.randf_range(-12.0, 21.0)
+		shortcut = _add_roof(alternate_kind, Vector2(fork_x, fork_y), span_side, true)
 
-	var altitude := -roof_y
 	var map_height := map_floor_y - roof_y
-	if GameState.biome_index == 0 and row == TUTORIAL_CENTERS.size() + 1 and shortcut != null:
+	if first_enemy_row and shortcut != null:
 		_add_enemy(shortcut, PaperWisp.Species.WISP)
 	elif map_height >= 800.0:
 		since_enemy += 1
 		if since_enemy >= 5 or (since_enemy >= 3 and random.randf() < enemy_chance):
 			since_enemy = 0
 			var host := shortcut if shortcut != null and shortcut.kind == RoofPlatform.Kind.NORMAL else roof
-			_add_enemy(host, _next_enemy(altitude))
+			_add_enemy(host, _next_enemy(-roof_y))
 
-	if altitude >= next_pickup:
-		next_pickup += 3000.0
-		var pickup_roof := shortcut if shortcut != null else roof
-		_add_pickup(pickup_roof.position + Vector2(20.0, -59.0))
-	if altitude >= next_portal:
-		next_portal += random.randf_range(3500.0, 5600.0)
-		_add_portal((shortcut if shortcut != null else roof).position + Vector2(0, -78))
+
+func _item_for_row() -> RouteItem:
+	if mail.wants_letter(row):
+		return RouteItem.LETTER
+	if mail.wants_box(row):
+		return RouteItem.MAILBOX
+	if row < TUTORIAL_CENTERS.size():
+		return RouteItem.NONE
+	if -roof_y >= next_portal:
+		return RouteItem.PORTAL
+	if -roof_y >= next_pickup:
+		return RouteItem.CHARGE
+	return RouteItem.NONE
+
+
+func _spawn_item_branch(item: RouteItem, side: float) -> void:
+	var at := Vector2(side * random.randf_range(236.0, 260.0), roof_y - 23.0)
+	var kind := RoofPlatform.Kind.SPRING if item == RouteItem.LETTER else RoofPlatform.Kind.NORMAL
+	var landing := _add_roof(kind, at, random.randf_range(0.58, 0.67), true)
+	match item:
+		RouteItem.LETTER:
+			mail.place_letter(landing, row)
+		RouteItem.MAILBOX:
+			mail.place_box(landing, row)
+		RouteItem.CHARGE:
+			next_pickup = -roof_y + 3000.0
+			_add_pickup(at + Vector2(0, -59))
+		RouteItem.PORTAL:
+			next_portal = -roof_y + random.randf_range(3500.0, 5600.0)
+			_add_portal(at + Vector2(0, -69))
 
 
 func _roll_roof() -> RoofPlatform.Kind:
@@ -194,8 +256,13 @@ func _roll_roof() -> RoofPlatform.Kind:
 
 func _next_enemy(altitude: float) -> PaperWisp.Species:
 	var options: Array[PaperWisp.Species] = [PaperWisp.Species.WISP, PaperWisp.Species.MOTH, PaperWisp.Species.BUD]
-	if altitude >= 2100.0:
+	if altitude >= 1550.0:
+		options.append(PaperWisp.Species.LANTERN)
+	if altitude >= 2050.0:
 		options.append(PaperWisp.Species.KITE)
+		options.append(PaperWisp.Species.SHELL)
+	if altitude >= 2700.0:
+		options.append(PaperWisp.Species.GLIDER)
 	# Каждый доступный вид появляется до начала следующего круга.
 	var unseen := options.filter(func(species: PaperWisp.Species) -> bool:
 		return not seen_enemy_species.has(species)
@@ -264,8 +331,14 @@ func _on_portal_entered(portal: Area2D) -> void:
 	row = 0
 	route_x = 0.0
 	previous_was_breakable = false
+	item_rejoin_row = -1
+	for paper in thrown_letters:
+		paper.queue_free()
+	thrown_letters.clear()
+	throw_requested = false
 	next_pickup = -map_floor_y + 900.0
 	next_portal = -map_floor_y + random.randf_range(3000.0, 5200.0)
+	mail.start_map()
 	_ensure_roofs()
 	fx.burst(player.position, Color("#f0c7ff"), 2.0)
 	hud.show_biome()
@@ -308,6 +381,58 @@ func _defeat(enemy: PaperWisp) -> void:
 	fx.burst(enemy.position, enemy.pigment().lightened(0.16), 1.4)
 	shake = SHAKE_DURATION
 	_remove_enemy(enemy)
+
+
+func _request_throw() -> void:
+	if not dead and not get_tree().paused and throw_cooldown <= 0.0:
+		throw_requested = true
+
+
+func _advance_throws(delta: float) -> void:
+	throw_cooldown = maxf(0.0, throw_cooldown - delta)
+	if throw_requested:
+		var paper := ThrownLetter.new()
+		world.add_child(paper)
+		paper.launch(player.position, player.art.facing, _aim_target())
+		thrown_letters.append(paper)
+		throw_cooldown = THROW_COOLDOWN
+		throw_requested = false
+	for paper: ThrownLetter in thrown_letters.duplicate():
+		paper.advance(delta)
+		var struck: PaperWisp
+		var earliest := INF
+		for enemy in enemies:
+			var contact := paper.hit_time(enemy)
+			if contact < earliest:
+				struck = enemy
+				earliest = contact
+		if struck != null:
+			fx.burst(struck.position, Color("#f5d9b4"), 0.85)
+			if not struck.absorbs_letter():
+				GameState.award(25)
+				_remove_enemy(struck)
+		if struck != null or paper.age >= ThrownLetter.LIFETIME:
+			paper.queue_free()
+			thrown_letters.erase(paper)
+
+
+func _aim_target() -> PaperWisp:
+	var best: PaperWisp
+	var best_score := INF
+	var bounds := get_viewport_rect()
+	var canvas := get_canvas_transform()
+	for enemy in enemies:
+		var offset := enemy.position - player.position
+		var distance := offset.length()
+		if distance > AIM_RANGE or not bounds.has_point(canvas * enemy.global_position):
+			continue
+		var behind := maxf(0.0, -offset.x * player.art.facing)
+		var below := maxf(0.0, offset.y)
+		var aim_score := distance + behind * 0.22 + below * 0.55
+		if aim_score < best_score:
+			best = enemy
+			best_score = aim_score
+	return best
 
 
 func _remove_enemy(enemy: PaperWisp) -> void:
@@ -387,6 +512,7 @@ func _set_paused() -> void:
 		return
 	player.clear_touch()
 	player.boost_requested = false
+	throw_requested = false
 	var paused := not get_tree().paused
 	hud.show_pause(paused)
 	get_tree().paused = paused

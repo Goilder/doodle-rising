@@ -15,6 +15,7 @@ func _ready() -> void:
 	roof.scale = Vector2(1.13, 1.02)
 	add_child(roof)
 	add_child(courier)
+	courier.skin_id = GameState.equipped_skin
 	courier.position = Vector2(size.x * 0.5 - 4.0, 130)
 	resized.connect(_center_art)
 	courier.scale = Vector2(1.60, 1.60)

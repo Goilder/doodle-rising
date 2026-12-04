@@ -9,9 +9,13 @@ signal menu_pressed
 var score_value: Label
 var record_value: Label
 var boost_button: Button
+var pause_button: Button
 var biome_label: Label
 var biome_banner: Control
 var biome_tween: Tween
+var mail_banner: PanelContainer
+var mail_label: Label
+var mail_tween: Tween
 var cells: Array[ColorRect] = []
 var pause_overlay: ColorRect
 var guide_overlay: Control
@@ -45,7 +49,7 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 	record_value = _metric(top, "РЕКОРД", FlightUI.SOFT)
-	var pause_button := FlightUI.button("", func() -> void: pause_pressed.emit(), false, 72)
+	pause_button = FlightUI.button("", func() -> void: pause_pressed.emit(), false, 72)
 	pause_button.name = "PauseButton"
 	pause_button.draw.connect(func() -> void:
 		var middle := pause_button.size * 0.5
@@ -77,7 +81,7 @@ func _ready() -> void:
 	var boost_frame := FlightUI.panel(bottom, &"DockSurface")
 	var lift := HBoxContainer.new()
 	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lift.add_theme_constant_override("separation", 18)
+	lift.add_theme_constant_override("separation", 14)
 	boost_frame.add_child(lift)
 	var left := VBoxContainer.new()
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,6 +102,17 @@ func _ready() -> void:
 	boost_button.focus_mode = Control.FOCUS_NONE
 	boost_button.custom_minimum_size.x = 132
 	lift.add_child(boost_button)
+
+	var mail_slot := CenterContainer.new()
+	mail_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(mail_slot)
+	mail_slot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	mail_slot.offset_top = -211
+	mail_slot.offset_bottom = -137
+	mail_banner = FlightUI.panel(mail_slot, &"MetricSurface")
+	mail_label = FlightUI.label("", 20, FlightUI.CREAM, true)
+	mail_banner.add_child(mail_label)
+	mail_banner.hide()
 
 	guide_overlay = Control.new()
 	guide_overlay.set_script(preload("res://scripts/guide.gd"))
@@ -163,12 +178,31 @@ func refresh() -> void:
 		cell.modulate.a = alpha
 
 
+func is_game_surface(at: Vector2) -> bool:
+	return (not pause_overlay.visible
+		and not pause_button.get_global_rect().has_point(at)
+		and not boost_button.get_global_rect().has_point(at))
+
+
 func guide(time: float) -> void:
 	elapsed = time
 	guide_overlay.visible = time < 10.0
 	if guide_overlay.visible:
 		guide_overlay.elapsed = time
 		guide_overlay.queue_redraw()
+
+
+func show_mail_status(message: String, transient: bool) -> void:
+	if mail_tween != null:
+		mail_tween.kill()
+		mail_tween = null
+	mail_label.text = message
+	mail_banner.modulate.a = 1.0
+	mail_banner.visible = not message.is_empty()
+	if transient:
+		mail_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+		mail_tween.tween_property(mail_banner, "modulate:a", 0.0, 0.35).set_delay(2.0)
+		mail_tween.tween_callback(mail_banner.hide)
 
 
 func show_biome() -> void:

@@ -1,15 +1,19 @@
 class_name PaperWisp
 extends CharacterBody2D
 
-enum Species { WISP, MOTH, BUD, KITE }
+enum Species { WISP, MOTH, BUD, KITE, GLIDER, SHELL, LANTERN }
 
 const PATROL_SPEED := 120.0
 const PATROL_RANGE := 76.0
 const CONTACT_HALF_WIDTH := 21.0
 const CONTACT_HALF_HEIGHT := 16.0
 const ART_SCALE := 0.8
+const GLIDE_CYCLE := 3.4
+const GLIDE_WARNING := 0.85
+const GLIDE_START := 1.4
 const PALETTE := [
 	Color("#c2a8d7"), Color("#efb893"), Color("#a8c8a9"), Color("#de9fae"),
+	Color("#b2a7d8"), Color("#9fc9bd"), Color("#f0ca8d"),
 ]
 const INK := Color("#4c405b")
 const SOFT := preload("res://scripts/soft_shape.gd")
@@ -20,19 +24,27 @@ var age := 0.0
 var speed_scale := 1.0
 var facing := 1.0
 var previous_position := Vector2.ZERO
+var dive_x := 0.0
+var armor := 0
+var hit_flash := 0.0
 
 
 func place(platform: RoofPlatform, speed: float, variant: Species = Species.WISP) -> void:
 	roof = platform
 	species = variant
 	speed_scale = speed
+	armor = 1 if species == Species.SHELL else 0
 	position = platform.position + _patrol_offset()
 	previous_position = position
 
 
-func advance(delta: float) -> void:
+func advance(delta: float, player_x: float) -> void:
 	previous_position = position
+	var last_phase := fposmod(age, GLIDE_CYCLE)
 	age += delta * speed_scale
+	hit_flash = maxf(0.0, hit_flash - delta)
+	if species == Species.GLIDER and last_phase < GLIDE_WARNING and fposmod(age, GLIDE_CYCLE) >= GLIDE_WARNING:
+		dive_x = clampf(player_x - roof.position.x, -100.0, 100.0)
 	var target := roof.position + _patrol_offset()
 	velocity = (target - position) / delta
 	if absf(velocity.x) > 10.0:
@@ -43,6 +55,14 @@ func advance(delta: float) -> void:
 
 func pigment() -> Color:
 	return PALETTE[species]
+
+
+func absorbs_letter() -> bool:
+	if armor == 0:
+		return false
+	armor -= 1
+	hit_flash = 0.18
+	return true
 
 
 func _patrol_offset() -> Vector2:
@@ -59,6 +79,16 @@ func _patrol_offset() -> Vector2:
 			var dash := smoothstep(0.35, 0.80, fposmod(cycle, 1.0))
 			var direction := 1.0 if cycle < 1.0 else -1.0
 			return Vector2(lerpf(-reach, reach, dash) * direction, -55.0 - sin(dash * PI) * 17.0)
+		Species.GLIDER:
+			var phase := fposmod(age, GLIDE_CYCLE)
+			var dive := smoothstep(GLIDE_START, 1.86, phase) * (1.0 - smoothstep(2.07, 3.13, phase))
+			return Vector2(dive_x * dive, -118.0 + 74.0 * dive)
+		Species.SHELL:
+			return Vector2(sin(age * 1.45) * reach * 0.83, -51.0)
+		Species.LANTERN:
+			var phase := fposmod(age, 2.85)
+			var rise := smoothstep(0.78, 1.18, phase) * (1.0 - smoothstep(1.40, 2.69, phase))
+			return Vector2(sin(age * 1.7) * reach * 0.48, -63.0 - 92.0 * rise)
 	var distance := fposmod(reach + PATROL_SPEED * age, reach * 4.0)
 	return Vector2(reach - absf(distance - 2.0 * reach), -52.0)
 
@@ -78,7 +108,7 @@ func contact_with(player: Courier) -> int:
 
 
 func _draw() -> void:
-	var color_top := pigment()
+	var color_top := pigment().lightened(hit_flash * 2.5)
 	var color_fold := color_top.darkened(0.21)
 	var bob := sin(age * 6.0) * 1.7
 	draw_set_transform(Vector2(0, bob), 0.0, Vector2.ONE * ART_SCALE)
@@ -89,6 +119,12 @@ func _draw() -> void:
 			_draw_bud(color_top, color_fold)
 		Species.KITE:
 			_draw_kite(color_top, color_fold)
+		Species.GLIDER:
+			_draw_glider(color_top, color_fold)
+		Species.SHELL:
+			_draw_shell(color_top, color_fold)
+		Species.LANTERN:
+			_draw_lantern(color_top, color_fold)
 		_:
 			_draw_wisp(color_top, color_fold)
 	for x in [-8.0, 8.0]:
@@ -135,6 +171,49 @@ func _draw_kite(top: Color, fold: Color) -> void:
 	draw_line(Vector2(-21 * direction, 4), Vector2(-(32.0 + wind * 18.0) * direction, 12), top.lightened(0.33), 2.0, true)
 	if wind > 0.45:
 		draw_line(Vector2(-22 * direction, -8), Vector2(-52 * direction, -6), Color(top, wind * 0.46), 1.7, true)
+
+
+func _draw_glider(top: Color, fold: Color) -> void:
+	var phase := fposmod(age, GLIDE_CYCLE)
+	if phase >= GLIDE_WARNING and phase < GLIDE_START:
+		var charge := inverse_lerp(GLIDE_WARNING, GLIDE_START, phase)
+		draw_arc(Vector2.ZERO, 34.0, 0.12, TAU * charge, 32, Color("#f6cb98"), 2.4, true)
+	var wing := clampf(velocity.y * 0.062, -11.0, 14.0)
+	for direction in [-1, 1]:
+		_sheet(PackedVector2Array([Vector2(0, 2), Vector2(direction * 13, -16),
+			Vector2(direction * 44, -9 - wing), Vector2(direction * 29, 12 - wing * 0.5),
+			Vector2(direction * 15, 13)]), top.lightened(0.28))
+	_sheet(PackedVector2Array([Vector2(-16, -9), Vector2(0, -15), Vector2(16, -9),
+		Vector2(15, 9), Vector2(0, 22), Vector2(-15, 9)]), top)
+	draw_line(Vector2(-5, 12), Vector2(0, 16), fold, 2.0, true)
+	draw_line(Vector2(0, 16), Vector2(5, 12), fold, 2.0, true)
+
+
+func _draw_shell(top: Color, fold: Color) -> void:
+	SOFT.ellipse(self, Vector2(0, 3), Vector2(28, 17), fold)
+	SOFT.ellipse(self, Vector2(0, 0), Vector2(26, 17), top)
+	for x in [-18.0, 18.0]:
+		SOFT.ellipse(self, Vector2(x, 15), Vector2(6, 4), fold)
+	if armor > 0:
+		draw_arc(Vector2.ZERO, 27.0, 3.3, 6.1, 32, top.lightened(0.70), 4.0, true)
+		draw_line(Vector2(-13, -14), Vector2(-19, -6), top.lightened(0.40), 2.0, true)
+		draw_line(Vector2(13, -14), Vector2(19, -6), top.lightened(0.40), 2.0, true)
+	else:
+		draw_polyline(PackedVector2Array([Vector2(-4, -15), Vector2(0, -11),
+			Vector2(-3, -8), Vector2(2, -5)]), fold, 2.0, true)
+
+
+func _draw_lantern(top: Color, fold: Color) -> void:
+	var charge := smoothstep(0.25, 0.78, fposmod(age, 2.85))
+	draw_circle(Vector2.ZERO, 24.0 + charge * 9.0, Color(top, 0.14 + charge * 0.14), true, -1.0, true)
+	SOFT.ellipse(self, Vector2(0, 0), Vector2(23, 18), fold)
+	SOFT.ellipse(self, Vector2(0, -3), Vector2(22, 16), top)
+	for x in [-15.0, 15.0]:
+		draw_arc(Vector2(x * 0.51, -2), 14.0, 4.6 if x < 0 else -1.5,
+			7.7 if x < 0 else 1.43, 16, top.lightened(0.43), 1.6, true)
+	SOFT.ellipse(self, Vector2(0, -18), Vector2(8, 3), fold)
+	SOFT.ellipse(self, Vector2(0, 15), Vector2(8, 3), fold)
+	draw_line(Vector2(0, 16), Vector2(0, 23 + charge * 3.0), fold, 2.0, true)
 
 
 func _sheet(points: PackedVector2Array, tint: Color) -> void:

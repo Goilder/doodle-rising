@@ -1,23 +1,16 @@
 extends ColorRect
 
 const SOFT := preload("res://scripts/soft_shape.gd")
+const LIGHT := preload("res://scripts/paper_light.gd")
 
 var layer_index := 0
-var haze := GradientTexture2D.new()
+var haze: Texture2D
 
 
 func _ready() -> void:
 	color = Color.TRANSPARENT
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.39, 0.72, 1.0])
-	fade.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.72), Color(1, 1, 1, 0.24), Color(1, 1, 1, 0)])
-	haze.gradient = fade
-	haze.width = 128
-	haze.height = 128
-	haze.fill = GradientTexture2D.FILL_RADIAL
-	haze.fill_from = Vector2(0.5, 0.5)
-	haze.fill_to = Vector2(1.0, 0.5)
+	haze = LIGHT.gradient()
 
 
 func _draw() -> void:
@@ -27,9 +20,9 @@ func _draw() -> void:
 	random.seed = 75421 + layer_index
 	match layer_index:
 		0:
-			_draw_moon(Vector2(size.x * 0.79, 545))
+			_draw_moon(size * LIGHT.SOURCE)
 			for index in 16:
-				var light := Vector2(random.randf_range(24, size.x - 24), random.randf_range(36, 1244))
+				var light := Vector2(random.randf_range(24, size.x - 24), random.randf_range(36, size.y - 36))
 				_mist(light, Vector2(5, 5), Color(0.98, 0.83, 0.66, 0.13))
 		1:
 			for index in 9:

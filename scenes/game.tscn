@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/sky.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/objects/player.tscn" id="3"]
 [ext_resource type="Script" path="res://scripts/flight_fx.gd" id="4"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="5"]
+[ext_resource type="Script" path="res://scripts/paper_mail.gd" id="6"]
 
 [sub_resource type="RectangleShape2D" id="DeathShape"]
 size = Vector2(920, 48)
@@ -19,6 +20,9 @@ script = ExtResource("2")
 y_sort_enabled = true
 
 [node name="Courier" parent="World" instance=ExtResource("3")]
+
+[node name="Mail" type="Node2D" parent="World"]
+script = ExtResource("6")
 
 [node name="Camera" type="Camera2D" parent="."]
 

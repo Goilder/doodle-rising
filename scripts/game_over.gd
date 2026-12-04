@@ -15,8 +15,13 @@ func _ready() -> void:
 	stats.add_child(FlightUI.label("НОВЫЙ РЕКОРД" if GameState.new_record else "СЧЁТ", 21, FlightUI.MINT, true))
 	stats.add_child(FlightUI.label(str(GameState.score), 74, FlightUI.CREAM, true))
 	stats.add_child(FlightUI.label("Высота  %s  ·  Рекорд  %s" % [floori(GameState.max_height), GameState.best_score], 24, FlightUI.SOFT))
+	if GameState.delivered_letters > 0:
+		stats.add_child(FlightUI.label("Писем доставлено  %d" % GameState.delivered_letters, 23, FlightUI.MINT, true))
+	if GameState.earned_stamps > 0:
+		stats.add_child(FlightUI.label("Марки  +%d" % GameState.earned_stamps, 23, FlightUI.MINT, true))
 	FlightUI.space(column, 13)
 	column.add_child(FlightUI.button("Заново", _restart, true))
+	column.add_child(FlightUI.button("Магазин", func() -> void: SceneRouter.go(SceneRouter.SHOP)))
 	column.add_child(FlightUI.button("В меню", func() -> void: SceneRouter.go(SceneRouter.MENU)))
 
 

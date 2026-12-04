@@ -6,6 +6,7 @@ signal platform_broken(platform: RoofPlatform)
 enum Kind { NORMAL, MOVING, BREAKABLE, SPRING }
 
 const SOFT := preload("res://scripts/soft_shape.gd")
+const LIGHT := preload("res://scripts/paper_light.gd")
 const HALF_WIDTH := 98.0
 const MOTION_AMPLITUDE := 54.0
 const TOP_COLORS := [
@@ -29,6 +30,7 @@ var active := false
 
 func _ready() -> void:
 	$CollisionShape2D.shape = $CollisionShape2D.shape.duplicate()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func place(at: Vector2, speed: float, start_phase: float, span: float = 1.0, alternate: bool = false) -> void:
@@ -103,6 +105,13 @@ func _draw() -> void:
 	var side: Color = SIDE_COLORS[kind]
 	var half := HALF_WIDTH * width_ratio
 	var depth := lerpf(12.0, 17.0, clampf(width_ratio, 0.0, 1.0))
+	var cinematic := bool(GameState.settings["cinematic_light"])
+	var key: Color = LIGHT.TINTS[GameState.biome_index]
+	if cinematic:
+		draw_texture_rect(LIGHT.gradient(), Rect2(-half * 1.22, -1.0, half * 2.28, 42.0),
+			false, Color("#1b183c90"))
+		surface = surface.lerp(key, 0.11)
+		side = side.lerp(Color("#514967"), 0.12)
 	var silhouette := SOFT.rounded([Vector2(-half, 0), Vector2(-half * 0.70, -depth),
 		Vector2(half * 0.68, -depth), Vector2(half, 0),
 		Vector2(half * 0.72, depth * 0.82), Vector2(-half * 0.78, depth * 0.82)], 23.0)
@@ -112,7 +121,7 @@ func _draw() -> void:
 	SOFT.fill(self, base, side)
 	SOFT.fill(self, silhouette, surface)
 	draw_line(Vector2(-half * 0.51, -depth + 3.0), Vector2(half * 0.45, -depth + 3.0),
-		surface.lerp(Color("#fff8ed"), 0.47), 1.6, true)
+		surface.lerp(key if cinematic else Color("#fff8ed"), 0.64 if cinematic else 0.47), 1.6, true)
 	var detail := side.darkened(0.13)
 	match kind:
 		Kind.NORMAL:

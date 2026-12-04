@@ -1,6 +1,7 @@
 extends Node
 
 var reset_button: Button
+var lighting_button: Button
 var pending_reset := false
 
 
@@ -20,6 +21,14 @@ func _ready() -> void:
 	FlightUI.space(items, 10)
 	_choice_row(items, "Управление", "control_scheme", ["Свайп", "Наклон", "Клавиши"])
 	_choice_row(items, "Качество", "quality", ["Высокое", "Среднее", "Низкое"])
+	FlightUI.space(items, 5)
+	lighting_button = FlightUI.button("", GameState.toggle_cinematic_light, false, 64)
+	lighting_button.name = "CinematicLighting"
+	lighting_button.toggle_mode = true
+	items.add_child(lighting_button)
+	items.add_child(FlightUI.label("Мягкие тени, лучи и блики", 20, FlightUI.SOFT))
+	GameState.graphics_changed.connect(_refresh_lighting)
+	_refresh_lighting()
 	FlightUI.space(column, 10)
 	reset_button = FlightUI.button("Сбросить рекорд", _reset)
 	column.add_child(reset_button)
@@ -75,10 +84,20 @@ func _choice_row(parent: Control, title: String, setting: String, options: Array
 		picker.add_item(option)
 	picker.select(GameState.settings[setting])
 	picker.item_selected.connect(func(index: int) -> void:
-		GameState.settings[setting] = index
-		GameState.save_progress()
+		if setting == "quality":
+			GameState.set_quality(index)
+		else:
+			GameState.settings[setting] = index
+			GameState.save_progress()
 	)
 	line.add_child(picker)
+
+
+func _refresh_lighting() -> void:
+	var enabled := bool(GameState.settings["cinematic_light"])
+	lighting_button.text = "Киносвет · Вкл." if enabled else "Киносвет · Выкл."
+	lighting_button.theme_type_variation = &"PrimaryButton" if enabled else &""
+	lighting_button.set_pressed_no_signal(enabled)
 
 
 func _reset() -> void:

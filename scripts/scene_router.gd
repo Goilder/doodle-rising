@@ -4,6 +4,7 @@ const MENU := "res://scenes/main_menu.tscn"
 const GAME := "res://scenes/game.tscn"
 const RESULTS := "res://scenes/game_over.tscn"
 const SETTINGS := "res://scenes/settings.tscn"
+const SHOP := "res://scenes/shop.tscn"
 
 var cover := ColorRect.new()
 var transitioning := false

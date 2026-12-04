@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal platform_landed(platform: RoofPlatform)
 signal boost_used
+signal throw_tapped
 
 const GRAVITY := 2200.0
 const JUMP_VELOCITY := -900.0
@@ -14,16 +15,17 @@ const COYOTE_TIME := 0.10
 const JUMP_BUFFER := 0.12
 const FEET := 24.0
 const ART_SCALE := 0.75
-const DOUBLE_TAP_TIME := 0.28
+const TAP_DURATION := 0.24
+const TAP_DISTANCE := 22.0
 
 @onready var art: PaperArt = $Art
 
 var touch_index := -1
-var touch_origin := 0.0
+var touch_origin := Vector2.ZERO
+var touch_on_field: Callable
 var touch_axis := 0.0
 var touch_travel := 0.0
 var touch_elapsed := 0.0
-var last_tap := 1.0
 var boost_requested := false
 var immunity := 0.0
 var trail_time := 0.0
@@ -35,13 +37,19 @@ var previous_position := Vector2.ZERO
 var descending := false
 
 
+func _ready() -> void:
+	art.skin_id = GameState.equipped_skin
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("activate_boost") and not event.is_echo():
 		boost_requested = true
 		get_viewport().set_input_as_handled()
-	if event is InputEventScreenTouch and event.pressed and touch_index == -1:
+	if (event is InputEventScreenTouch and event.pressed and touch_index == -1
+			and event.device != InputEvent.DEVICE_ID_EMULATION
+			and touch_on_field.is_valid() and touch_on_field.call(event.position)):
 		touch_index = event.index
-		touch_origin = event.position.x
+		touch_origin = event.position
 		touch_travel = 0.0
 		touch_elapsed = 0.0
 
@@ -49,19 +57,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	# Отпускание пальца приходит сюда даже поверх кнопок HUD.
 	if event is InputEventScreenTouch and not event.pressed and event.index == touch_index:
-		if not event.canceled and touch_travel < 22.0 and touch_elapsed < 0.24:
-			if last_tap < DOUBLE_TAP_TIME:
-				boost_requested = true
-				last_tap = 1.0
-			else:
-				last_tap = 0.0
+		var distance := maxf(touch_travel, event.position.distance_to(touch_origin))
+		if (not event.canceled and event.device != InputEvent.DEVICE_ID_EMULATION
+				and distance < TAP_DISTANCE and touch_elapsed < TAP_DURATION
+				and touch_on_field.call(event.position)):
+			throw_tapped.emit()
 		clear_touch()
 	elif event is InputEventScreenDrag and event.index == touch_index:
-		var distance: float = event.position.x - touch_origin
-		touch_travel = maxf(absf(distance), touch_travel)
-		touch_axis = clampf(distance / 76.0, -1.0, 1.0)
-		if absf(distance) < 8.0:
-			touch_axis = 0.0
+		var offset: Vector2 = event.position - touch_origin
+		touch_travel = maxf(offset.length(), touch_travel)
+		touch_axis = clampf(offset.x / 76.0, -1.0, 1.0) if absf(offset.x) >= 8.0 else 0.0
 
 
 func clear_touch() -> void:
@@ -72,7 +77,6 @@ func clear_touch() -> void:
 func step(delta: float) -> void:
 	previous_position = position
 	touch_elapsed += delta
-	last_tap += delta
 	immunity = maxf(0.0, immunity - delta)
 	trail_time = maxf(0.0, trail_time - delta)
 	GameState.boost_active = immunity > 0.0

@@ -106,13 +106,19 @@ static func _make_theme(daylight: bool) -> Theme:
 	theme.set_color("font_color", PEACH, warm)
 
 	theme.set_type_variation("PrimaryButton", "Button")
+	theme.set_type_variation("MenuPlay", "PrimaryButton")
+	theme.set_type_variation("MenuTile", "Button")
 	_paint_button(theme, "Button", glass, text, muted, accent, bevel, shadow, false)
 	_paint_button(theme, "PrimaryButton", action, action_text, muted, accent, bevel, shadow, true)
+	_paint_button(theme, "MenuTile", Color(glass, 0.80), text, muted, accent, bevel, shadow, false)
+	_paint_button(theme, "MenuPlay", action, action_text, muted, accent, bevel, shadow, true)
 	_paint_button(theme, "OptionButton", glass, text, muted, accent, bevel, shadow, false)
 
 	theme.set_stylebox("panel", "PanelContainer", _surface(glass, bevel, shadow, 36, Vector2(26, 22)))
 	theme.set_type_variation("DockSurface", "PanelContainer")
 	theme.set_stylebox("panel", "DockSurface", _surface(glass, bevel, shadow, 42, Vector2(16, 15)))
+	theme.set_type_variation("MenuDock", "DockSurface")
+	theme.set_stylebox("panel", "MenuDock", _surface(Color(glass, 0.59), bevel, shadow, 46, Vector2(16, 15)))
 	theme.set_type_variation("MetricSurface", "PanelContainer")
 	theme.set_stylebox("panel", "MetricSurface", _surface(glass, bevel, shadow, 32, Vector2(17, 12)))
 
@@ -130,7 +136,12 @@ static func _make_theme(daylight: bool) -> Theme:
 
 static func _paint_button(theme: Theme, type: StringName, fill: Color, text: Color, muted: Color,
 		focus: Color, bevel: Color, shadow: Color, primary: bool) -> void:
-	var radius := 29 if type == &"OptionButton" else 38
+	var radius := 38
+	match type:
+		&"OptionButton":
+			radius = 29
+		&"MenuPlay", &"MenuTile":
+			radius = 34
 	var padding := Vector2(21, 12)
 	var button_shadow := Color(shadow, shadow.a * 0.60)
 	theme.set_stylebox("normal", type, _surface(fill, bevel, button_shadow, radius, padding))

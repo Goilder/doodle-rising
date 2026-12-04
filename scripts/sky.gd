@@ -1,87 +1,89 @@
 extends Node
 
 const SKY_SHADER := preload("res://shaders/skybox_gradient.gdshader")
-const VIGNETTE_SHADER := preload("res://shaders/vignette_glow.gdshader")
 const CITY_ART := preload("res://scripts/city_layer.gd")
+const LIGHT := preload("res://scripts/paper_light.gd")
+
+static var grain_material: ShaderMaterial
 
 var atmosphere_material := ShaderMaterial.new()
 var scenery: Array[ColorRect] = []
+var parallax_layers: Array[Parallax2D] = []
+var last_camera_y := INF
 
 
 func _ready() -> void:
-	var quality := int(GameState.settings["quality"])
 	var backdrop := CanvasLayer.new()
 	backdrop.layer = -12
 	add_child(backdrop)
 	var atmosphere := _cover(backdrop)
 	atmosphere_material.shader = SKY_SHADER
-	atmosphere_material.set_shader_parameter("drift", float(quality != 2))
 	atmosphere.material = atmosphere_material
 
 	var city_canvas := CanvasLayer.new()
 	city_canvas.layer = -11
 	add_child(city_canvas)
 	for index in 3:
-		var parallax := Parallax2D.new()
-		parallax.scroll_scale = Vector2(0.07, [0.12, 0.25, 0.40][index])
-		parallax.ignore_camera_scroll = true
-		parallax.repeat_size = Vector2(0, 1280)
-		parallax.repeat_times = 2
-		city_canvas.add_child(parallax)
+		var layer: Node = city_canvas
+		if index > 0:
+			var parallax := Parallax2D.new()
+			parallax.scroll_scale = Vector2(0.0, 0.25 if index == 1 else 0.40)
+			parallax.ignore_camera_scroll = true
+			parallax.repeat_size = Vector2(0, 1280)
+			parallax.repeat_times = 2
+			city_canvas.add_child(parallax)
+			parallax_layers.append(parallax)
+			layer = parallax
 		var art := ColorRect.new()
 		art.set_script(CITY_ART)
 		art.layer_index = index
-		if quality < 2:
-			art.material = _paper_grain()
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		parallax.add_child(art)
+		layer.add_child(art)
 		scenery.append(art)
 	GameState.biome_changed.connect(_refresh_biome)
 	GameState.appearance_changed.connect(_refresh_biome)
+	GameState.graphics_changed.connect(_refresh_graphics)
+	get_viewport().size_changed.connect(_resize_scenery)
+	_resize_scenery()
 	_refresh_biome()
-
-	var shade_canvas := CanvasLayer.new()
-	shade_canvas.layer = 2
-	add_child(shade_canvas)
-	var shade := _cover(shade_canvas)
-	shade.material = ShaderMaterial.new()
-	shade.material.shader = VIGNETTE_SHADER
-	if quality == 0:
-		var glow := _cover(shade_canvas)
-		var material_glow := ShaderMaterial.new()
-		var glow_shader := Shader.new()
-		glow_shader.code = """
-shader_type canvas_item;
-render_mode unshaded, blend_add;
-void fragment() {
-	vec2 p = (SCREEN_UV - vec2(0.73, 0.39)) * vec2(1.0, 1.62);
-	float glow = exp(-12.0 * dot(p, p));
-	COLOR = vec4(0.20, 0.085, 0.063, glow * 0.20);
-}
-"""
-		material_glow.shader = glow_shader
-		glow.material = material_glow
+	_refresh_graphics()
 
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_2d()
-	var city_canvas := get_child(1)
-	for index in city_canvas.get_child_count():
-		var parallax := city_canvas.get_child(index) as Parallax2D
-		var art := parallax.get_child(0) as ColorRect
-		var viewport_size := get_viewport().get_visible_rect().size
-		var layer_size := Vector2(viewport_size.x, 1280)
-		if art.size != layer_size:
-			art.size = layer_size
-			art.queue_redraw()
-		if camera != null:
-			parallax.scroll_offset.y = fposmod(-camera.position.y * parallax.scroll_scale.y, 1280.0)
+	if camera == null or camera.position.y == last_camera_y:
+		return
+	last_camera_y = camera.position.y
+	for parallax in parallax_layers:
+		parallax.scroll_offset.y = fposmod(-last_camera_y * parallax.scroll_scale.y, 1280.0)
 
 
-func _paper_grain() -> ShaderMaterial:
-	var material_grain := ShaderMaterial.new()
-	var shader_grain := Shader.new()
-	shader_grain.code = """
+func _resize_scenery() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	scenery[0].size = viewport_size
+	for index in range(1, scenery.size()):
+		scenery[index].size = Vector2(viewport_size.x, 1280)
+	for art in scenery:
+		art.queue_redraw()
+
+
+func _refresh_graphics() -> void:
+	var quality := int(GameState.settings["quality"])
+	var cinematic := bool(GameState.settings["cinematic_light"])
+	atmosphere_material.set_shader_parameter("quality", quality)
+	atmosphere_material.set_shader_parameter("drift", float(quality != 2))
+	atmosphere_material.set_shader_parameter("cinematic", cinematic)
+	if cinematic:
+		atmosphere_material.set_shader_parameter("light_mask", LIGHT.atmosphere())
+	var grain := _paper_grain() if quality < 2 else null
+	for art in scenery:
+		art.material = grain
+
+
+static func _paper_grain() -> ShaderMaterial:
+	if grain_material == null:
+		var shader_grain := Shader.new()
+		shader_grain.code = """
 shader_type canvas_item;
 render_mode unshaded;
 void fragment() {
@@ -90,8 +92,9 @@ void fragment() {
 	COLOR.rgb *= 0.97 + grain * 0.06;
 }
 """
-	material_grain.shader = shader_grain
-	return material_grain
+		grain_material = ShaderMaterial.new()
+		grain_material.shader = shader_grain
+	return grain_material
 
 
 func _cover(canvas: CanvasLayer) -> ColorRect:
@@ -107,5 +110,7 @@ func _refresh_biome() -> void:
 	][GameState.biome_index]
 	atmosphere_material.set_shader_parameter("biome_tint", tint)
 	atmosphere_material.set_shader_parameter("daylight", GameState.is_light_theme())
+	var color: Color = LIGHT.TINTS[GameState.biome_index]
+	atmosphere_material.set_shader_parameter("light_tint", Vector3(color.r, color.g, color.b))
 	for art in scenery:
 		art.queue_redraw()
