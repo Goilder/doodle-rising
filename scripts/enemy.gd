@@ -11,6 +11,8 @@ const ART_SCALE := 0.8
 const GLIDE_CYCLE := 3.4
 const GLIDE_WARNING := 0.85
 const GLIDE_START := 1.4
+const AREA_HALF_WIDTH := 131.0
+const COURSE_EDGE := 319.0
 const PALETTE := [
 	Color("#c2a8d7"), Color("#efb893"), Color("#a8c8a9"), Color("#de9fae"),
 	Color("#b2a7d8"), Color("#9fc9bd"), Color("#f0ca8d"),
@@ -27,14 +29,24 @@ var previous_position := Vector2.ZERO
 var dive_x := 0.0
 var armor := 0
 var hit_flash := 0.0
+var roam_random: RandomNumberGenerator
+var roam_from := Vector2.ZERO
+var roam_goal := Vector2.ZERO
+var roam_duration := 1.0
+var roam_elapsed := 0.0
 
 
-func place(platform: RoofPlatform, speed: float, variant: Species = Species.WISP) -> void:
+func place(platform: RoofPlatform, speed: float, variant: Species = Species.WISP, roam_seed := -1) -> void:
 	roof = platform
 	species = variant
 	speed_scale = speed
 	armor = 1 if species == Species.SHELL else 0
+	if roam_seed >= 0:
+		roam_random = RandomNumberGenerator.new()
+		roam_random.seed = roam_seed
+		_next_roam_leg()
 	position = platform.position + _patrol_offset()
+	position.x = clampf(position.x, -COURSE_EDGE, COURSE_EDGE)
 	previous_position = position
 
 
@@ -45,12 +57,38 @@ func advance(delta: float, player_x: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
 	if species == Species.GLIDER and last_phase < GLIDE_WARNING and fposmod(age, GLIDE_CYCLE) >= GLIDE_WARNING:
 		dive_x = clampf(player_x - roof.position.x, -100.0, 100.0)
-	var target := roof.position + _patrol_offset()
+	var offset := _patrol_offset()
+	if roam_random != null:
+		roam_elapsed += delta * minf(speed_scale, 1.45)
+		if roam_elapsed >= roam_duration:
+			roam_from = roam_goal
+			roam_elapsed -= roam_duration
+			_next_roam_leg()
+		var wander := roam_from.lerp(roam_goal, smoothstep(0.0, roam_duration, roam_elapsed))
+		if species == Species.GLIDER:
+			wander *= 1.0 - _dive_amount()
+		offset += wander
+	offset.x = clampf(offset.x, -AREA_HALF_WIDTH, AREA_HALF_WIDTH)
+	offset.y = clampf(offset.y, -176.0, -37.0)
+	var target := roof.position + offset
+	target.x = clampf(target.x, -COURSE_EDGE, COURSE_EDGE)
 	velocity = (target - position) / delta
 	if absf(velocity.x) > 10.0:
 		facing = signf(velocity.x)
 	move_and_slide()
 	queue_redraw()
+
+
+func _next_roam_leg() -> void:
+	roam_duration = roam_random.randf_range(1.25, 2.85)
+	var horizontal := 39.0 if species == Species.SHELL else 69.0
+	var vertical := -5.0 if species == Species.SHELL else -34.0
+	roam_goal = Vector2(roam_random.randf_range(-horizontal, horizontal), roam_random.randf_range(vertical, 6.0))
+
+
+func _dive_amount() -> float:
+	var phase := fposmod(age, GLIDE_CYCLE)
+	return smoothstep(GLIDE_START, 1.86, phase) * (1.0 - smoothstep(2.07, 3.13, phase))
 
 
 func pigment() -> Color:
@@ -80,8 +118,7 @@ func _patrol_offset() -> Vector2:
 			var direction := 1.0 if cycle < 1.0 else -1.0
 			return Vector2(lerpf(-reach, reach, dash) * direction, -55.0 - sin(dash * PI) * 17.0)
 		Species.GLIDER:
-			var phase := fposmod(age, GLIDE_CYCLE)
-			var dive := smoothstep(GLIDE_START, 1.86, phase) * (1.0 - smoothstep(2.07, 3.13, phase))
+			var dive := _dive_amount()
 			return Vector2(dive_x * dive, -118.0 + 74.0 * dive)
 		Species.SHELL:
 			return Vector2(sin(age * 1.45) * reach * 0.83, -51.0)

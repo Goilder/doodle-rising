@@ -7,6 +7,8 @@ signal graphics_changed
 const SAVE_PATH := "user://save.cfg"
 const SKINS := preload("res://scripts/courier_skins.gd")
 const THROW_ACTION := &"throw_letter"
+const POINTS_PER_STAMP := 90
+const STAMPS_PER_DELIVERY := 3
 const DEFAULTS := {
 	"master": 1.0, "music": 0.8, "sfx": 0.9, "control_scheme": 0,
 	"quality": 0, "appearance": 0, "cinematic_light": false,
@@ -138,7 +140,7 @@ func finish_run() -> void:
 	total_runs += 1
 	new_record = score > best_score
 	best_score = maxi(best_score, score)
-	earned_stamps = floori(score / 30.0) + delivered_letters * 5
+	earned_stamps = floori(float(score) / POINTS_PER_STAMP) + delivered_letters * STAMPS_PER_DELIVERY
 	stamps += earned_stamps
 	save_progress()
 

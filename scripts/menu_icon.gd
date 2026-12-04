@@ -3,6 +3,7 @@ extends Button
 enum Glyph { PLAY, SHOP, SETTINGS, SUN, MOON }
 
 const SOFT := preload("res://scripts/soft_shape.gd")
+const LIGHT := preload("res://scripts/paper_light.gd")
 
 var glyph := Glyph.PLAY:
 	set(value):
@@ -10,8 +11,15 @@ var glyph := Glyph.PLAY:
 		queue_redraw()
 
 
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+
 func _draw() -> void:
 	var ink := get_theme_color("font_color")
+	if glyph == Glyph.SUN or glyph == Glyph.MOON:
+		draw_set_transform(size * 0.5)
+		_draw_glass()
 	var scale_factor := 1.34 if glyph in [Glyph.PLAY, Glyph.SHOP] else 1.0
 	draw_set_transform(size * 0.5, 0.0, Vector2.ONE * scale_factor)
 	match glyph:
@@ -52,3 +60,14 @@ func _draw() -> void:
 				crescent.append(start.lerp(inner, arc).lerp(inner.lerp(end, arc), arc))
 			SOFT.fill(self, crescent, ink)
 			draw_circle(Vector2(11, -9), 2.1, ink, true, -1.0, true)
+
+
+func _draw_glass() -> void:
+	var daylight := GameState.is_light_theme()
+	draw_circle(Vector2(0, 3), 38.0, Color("#0e193921"), true, -1.0, true)
+	draw_circle(Vector2.ZERO, 37.0, Color("#f9fcff63") if daylight else Color("#a3bbef29"), true, -1.0, true)
+	draw_texture_rect(LIGHT.gradient(), Rect2(-31, -32, 63, 31), false, Color("#ffffff8a") if daylight else Color("#e0efff62"))
+	draw_texture_rect(LIGHT.gradient(), Rect2(-25, 7, 51, 26), false, Color("#e8fafa59") if daylight else Color("#90baff37"))
+	draw_circle(Vector2.ZERO, 36.0, Color("#e6f4ff71"), false, 1.2, true)
+	draw_arc(Vector2.ZERO, 35.8, 3.31, 5.57, 28, Color("#fcffffb0"), 1.9, true)
+	draw_arc(Vector2.ZERO, 35.0, 0.35, 2.24, 23, Color("#cbdcff88"), 1.15, true)

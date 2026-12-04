@@ -201,7 +201,7 @@ func _spawn_row() -> void:
 
 	var map_height := map_floor_y - roof_y
 	if first_enemy_row and shortcut != null:
-		_add_enemy(shortcut, PaperWisp.Species.WISP)
+		_add_enemy(shortcut, PaperWisp.Species.WISP, false)
 	elif map_height >= 800.0:
 		since_enemy += 1
 		if since_enemy >= 5 or (since_enemy >= 3 and random.randf() < enemy_chance):
@@ -290,10 +290,11 @@ func _add_roof(kind: RoofPlatform.Kind, at: Vector2, width_ratio: float = 1.0, s
 	return roof
 
 
-func _add_enemy(roof: RoofPlatform, species: PaperWisp.Species = PaperWisp.Species.WISP) -> void:
+func _add_enemy(roof: RoofPlatform, species: PaperWisp.Species = PaperWisp.Species.WISP, can_roam := true) -> void:
 	var enemy := WISP.instantiate() as PaperWisp
 	world.add_child(enemy)
-	enemy.place(roof, motion_multiplier, species)
+	var roam_seed := random.randi() if can_roam else -1
+	enemy.place(roof, motion_multiplier, species, roam_seed)
 	player.add_collision_exception_with(enemy)
 	enemy.add_collision_exception_with(player)
 	enemies.append(enemy)

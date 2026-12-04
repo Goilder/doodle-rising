@@ -9,44 +9,44 @@ var theme_button: MENU_ICON
 
 func _ready() -> void:
 	interface_root = FlightUI.layer(self)
-	var column := FlightUI.layout(interface_root, Vector2(480, 0), 12)
-
-	var toolbar := HBoxContainer.new()
-	toolbar.add_theme_constant_override("separation", 13)
-	column.add_child(toolbar)
-	var record := FlightUI.panel(toolbar, &"MetricSurface")
-	record.custom_minimum_size.x = 145
-	var summary := VBoxContainer.new()
-	summary.add_theme_constant_override("separation", -3)
-	record.add_child(summary)
-	summary.add_child(FlightUI.label("Рекорд", 18, FlightUI.SOFT))
-	summary.add_child(FlightUI.label(str(GameState.best_score), 27, FlightUI.CREAM, true))
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	toolbar.add_child(spacer)
-	theme_button = _icon(MENU_ICON.Glyph.SUN, "Светлая тема", GameState.toggle_theme, Vector2(76, 76))
+	theme_button = _icon(MENU_ICON.Glyph.SUN, "Светлая тема", GameState.toggle_theme, Vector2(80, 80))
 	theme_button.name = "ThemeButton"
-	theme_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	toolbar.add_child(theme_button)
+	interface_root.add_child(theme_button)
+	theme_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	theme_button.offset_left = -123.0
+	theme_button.offset_right = -43.0
+	theme_button.offset_top = 46.0
+	theme_button.offset_bottom = 126.0
 
-	FlightUI.space(column, 21)
-	column.add_child(FlightUI.label(GameState.current_biome, 25, FlightUI.PEACH, true))
-	var title := FlightUI.label("Doodle\nRising", 94, FlightUI.CREAM, true)
-	title.add_theme_constant_override("line_spacing", -19)
-	column.add_child(title)
-	var hero := Control.new()
-	hero.set_script(HERO)
-	hero.custom_minimum_size.y = 284
-	column.add_child(hero)
+	var heading := VBoxContainer.new()
+	heading.name = "Heading"
+	heading.add_theme_constant_override("separation", 0)
+	heading.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_centered(heading, -113.0, -113.0)
+	var title := FlightUI.label("Doodle\nRising", 104, FlightUI.CREAM, true)
+	title.add_theme_constant_override("line_spacing", -23)
+	heading.add_child(title)
+	FlightUI.space(heading, 18)
+	heading.add_child(FlightUI.label("РЕКОРД", 19, FlightUI.SOFT, true))
+	var record := FlightUI.label(str(GameState.best_score), 68, FlightUI.CREAM, true)
+	record.name = "Record"
+	heading.add_child(record)
 
-	var dock := FlightUI.panel(column, &"MenuDock")
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 12)
-	dock.add_child(actions)
-	actions.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.go.bind(SceneRouter.SHOP), Vector2(116, 113)))
-	actions.add_child(_icon(MENU_ICON.Glyph.PLAY, "Играть", SceneRouter.go.bind(SceneRouter.GAME), Vector2(155, 113), true))
-	actions.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(116, 113)))
+	var hero := HERO.new()
+	hero.name = "Hero"
+	_centered(hero, -129.0, 130.0)
+
+	var actions := VBoxContainer.new()
+	actions.name = "Actions"
+	actions.add_theme_constant_override("separation", 15)
+	_centered(actions, 143.0, 143.0, 344.0)
+	actions.add_child(_icon(MENU_ICON.Glyph.PLAY, "Играть", SceneRouter.go.bind(SceneRouter.GAME), Vector2(344, 98), true))
+	var shortcuts := HBoxContainer.new()
+	shortcuts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shortcuts.add_theme_constant_override("separation", 20)
+	actions.add_child(shortcuts)
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.go.bind(SceneRouter.SHOP), Vector2(112, 93)))
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(112, 93)))
 
 	GameState.appearance_changed.connect(_refresh_theme)
 	_refresh_theme()
@@ -63,7 +63,7 @@ func _refresh_theme() -> void:
 func _icon(glyph: MENU_ICON.Glyph, title: String, action: Callable, dimensions: Vector2, primary := false) -> MENU_ICON:
 	var button := MENU_ICON.new()
 	button.glyph = glyph
-	button.theme_type_variation = &"MenuPlay" if primary else &"MenuTile"
+	button.theme_type_variation = &"MenuPlay" if primary else &"MenuIcon"
 	button.custom_minimum_size = dimensions
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -71,3 +71,13 @@ func _icon(glyph: MENU_ICON.Glyph, title: String, action: Callable, dimensions: 
 	button.accessibility_name = title
 	button.pressed.connect(action)
 	return button
+
+
+func _centered(control: Control, top: float, bottom: float, width := 480.0) -> void:
+	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface_root.add_child(control)
+	control.set_anchors_preset(Control.PRESET_CENTER)
+	control.offset_left = -width * 0.5
+	control.offset_right = width * 0.5
+	control.offset_top = top
+	control.offset_bottom = bottom
