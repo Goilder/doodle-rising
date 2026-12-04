@@ -9,6 +9,8 @@ signal menu_pressed
 var score_value: Label
 var record_value: Label
 var boost_button: Button
+var biome_label: Label
+var biome_tween: Tween
 var cells: Array[ColorRect] = []
 var pause_overlay: ColorRect
 var guide_overlay: Control
@@ -54,6 +56,12 @@ func _ready() -> void:
 	pause_button.tooltip_text = "Пауза"
 	pause_button.focus_mode = Control.FOCUS_NONE
 	top.add_child(pause_button)
+
+	biome_label = FlightUI.label("", 23, FlightUI.PEACH, true)
+	root.add_child(biome_label)
+	biome_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	biome_label.offset_top = 126
+	biome_label.modulate.a = 0.0
 
 	var bottom := CenterContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -153,6 +161,15 @@ func guide(time: float) -> void:
 	if guide_overlay.visible:
 		guide_overlay.elapsed = time
 		guide_overlay.queue_redraw()
+
+
+func show_biome() -> void:
+	if biome_tween != null:
+		biome_tween.kill()
+	biome_label.text = GameState.current_biome
+	biome_label.modulate.a = 1.0
+	biome_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	biome_tween.tween_property(biome_label, "modulate:a", 0.0, 0.65).set_delay(1.8)
 
 
 func show_pause(paused: bool) -> void:

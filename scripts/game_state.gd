@@ -1,14 +1,17 @@
 extends Node
 
+signal biome_changed
+
 const SAVE_PATH := "user://save.cfg"
 const DEFAULTS := {"master": 1.0, "music": 0.8, "sfx": 0.9, "control_scheme": 0, "quality": 0}
-const BIOME := "Бумажный город"
+const BIOMES := ["Бумажный город", "Лунная оранжерея", "Медный закат"]
 
 var settings := DEFAULTS.duplicate()
 var best_score := 0
 var total_runs := 0
 var unlocked_skins := PackedStringArray(["courier"])
-var current_biome := BIOME
+var current_biome := BIOMES[0]
+var biome_index := 0
 var score := 0
 var max_height := 0.0
 var bonuses := 0
@@ -34,6 +37,7 @@ func _ready() -> void:
 
 
 func start_run() -> void:
+	change_biome(0)
 	score = 0
 	max_height = 0.0
 	bonuses = 0
@@ -41,6 +45,12 @@ func start_run() -> void:
 	boost_active = false
 	new_record = false
 	run_active = true
+
+
+func change_biome(index: int) -> void:
+	biome_index = posmod(index, BIOMES.size())
+	current_biome = BIOMES[biome_index]
+	biome_changed.emit()
 
 
 func update_height(height: float) -> void:

@@ -86,6 +86,11 @@ func contact() -> float:
 
 func top_color() -> Color:
 	var tone: Color = TOP_COLORS[kind]
+	match GameState.biome_index:
+		1:
+			tone = [Color("#b9d8ca"), Color("#c4c5e0"), Color("#d9b7c8"), Color("#e8d19b")][kind]
+		2:
+			tone = [Color("#d2b58a"), Color("#b7c8d8"), Color("#d69589"), Color("#ebbd76")][kind]
 	return tone.lightened(0.14) if side_route else tone
 
 

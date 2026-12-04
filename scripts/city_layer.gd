@@ -42,7 +42,15 @@ func _draw() -> void:
 				var right := index % 2 == 1
 				var x := size.x * (0.93 if right else 0.07) + random.randf_range(-49, 49)
 				var base := Vector2(x, 67 + index * 89)
-				_draw_tower(base, random.randf_range(33, 81), random.randf_range(45, 122), index)
+				var width := random.randf_range(33, 81)
+				var height := random.randf_range(45, 122)
+				match GameState.biome_index:
+					1:
+						_draw_greenhouse(base, width, height)
+					2:
+						_draw_cliff(base, width, height)
+					_:
+						_draw_tower(base, width, height, index)
 
 
 func _draw_moon(point: Vector2) -> void:
@@ -55,6 +63,25 @@ func _draw_moon(point: Vector2) -> void:
 
 func _mist(center: Vector2, radius: Vector2, color_core: Color) -> void:
 	draw_texture_rect(haze, Rect2(center - radius, radius * 2.0), false, color_core)
+
+
+func _draw_greenhouse(point: Vector2, width: float, height: float) -> void:
+	var glass := Color(0.55, 0.84, 0.72, 0.25)
+	draw_arc(point, width * 0.55, PI, TAU, 28, glass, 2.0, true)
+	draw_line(point + Vector2(-width * 0.55, 0), point + Vector2(width * 0.55, 0), glass, 2.0, true)
+	for direction in [-1, 1]:
+		var leaf_tip := point + Vector2(width * 0.42 * direction, height * 0.46)
+		draw_line(point, leaf_tip, glass, 2.0, true)
+		draw_circle(leaf_tip, width * 0.17, glass, true, -1.0, true)
+
+
+func _draw_cliff(point: Vector2, width: float, height: float) -> void:
+	var copper := Color(0.80, 0.54, 0.39, 0.30)
+	var silhouette := PackedVector2Array([point + Vector2(-width, 5), point + Vector2(-width * 0.28, -22),
+		point + Vector2(width * 0.64, -8), point + Vector2(width * 0.85, height * 0.60),
+		point + Vector2(width * 0.06, height), point + Vector2(-width * 0.64, height * 0.57)])
+	draw_colored_polygon(silhouette, copper)
+	draw_line(silhouette[1], silhouette[4], copper.lightened(0.24), 1.8, true)
 
 
 func _draw_tower(point: Vector2, width: float, height: float, style: int) -> void:

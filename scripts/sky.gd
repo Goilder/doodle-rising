@@ -4,6 +4,9 @@ const SKY_SHADER := preload("res://shaders/skybox_gradient.gdshader")
 const VIGNETTE_SHADER := preload("res://shaders/vignette_glow.gdshader")
 const CITY_ART := preload("res://scripts/city_layer.gd")
 
+var atmosphere_material := ShaderMaterial.new()
+var scenery: Array[ColorRect] = []
+
 
 func _ready() -> void:
 	var quality := int(GameState.settings["quality"])
@@ -11,9 +14,9 @@ func _ready() -> void:
 	backdrop.layer = -12
 	add_child(backdrop)
 	var atmosphere := _cover(backdrop)
-	atmosphere.material = ShaderMaterial.new()
-	atmosphere.material.shader = SKY_SHADER
-	atmosphere.material.set_shader_parameter("drift", float(quality != 2))
+	atmosphere_material.shader = SKY_SHADER
+	atmosphere_material.set_shader_parameter("drift", float(quality != 2))
+	atmosphere.material = atmosphere_material
 
 	var city_canvas := CanvasLayer.new()
 	city_canvas.layer = -11
@@ -32,6 +35,9 @@ func _ready() -> void:
 			art.material = _paper_grain()
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parallax.add_child(art)
+		scenery.append(art)
+	GameState.biome_changed.connect(_refresh_biome)
+	_refresh_biome()
 
 	var shade_canvas := CanvasLayer.new()
 	shade_canvas.layer = 2
@@ -93,3 +99,11 @@ func _cover(canvas: CanvasLayer) -> ColorRect:
 	canvas.add_child(rect)
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return rect
+
+func _refresh_biome() -> void:
+	var tint: Vector3 = [
+		Vector3(1.0, 1.0, 1.0), Vector3(0.69, 0.94, 1.34), Vector3(1.29, 0.86, 0.69)
+	][GameState.biome_index]
+	atmosphere_material.set_shader_parameter("biome_tint", tint)
+	for art in scenery:
+		art.queue_redraw()

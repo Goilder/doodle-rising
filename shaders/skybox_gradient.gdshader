@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform float drift = 1.0;
+uniform vec3 biome_tint = vec3(1.0, 1.0, 1.0);
 
 float hash_cell(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -23,5 +24,5 @@ void fragment() {
 	float star = (1.0 - smoothstep(0.015, 0.092, length(fract(grid) - shift))) * step(0.92, seed);
 	ink += star * vec3(0.47, 0.37, 0.32) * (0.50 + 0.18 * sin(seed * 71.0 + TIME * 0.85 * drift));
 	ink += (hash_cell(floor(FRAGCOORD.xy)) - 0.5) * 0.012;
-	COLOR = vec4(ink, 1.0);
+	COLOR = vec4(ink * biome_tint, 1.0);
 }

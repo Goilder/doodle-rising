@@ -8,6 +8,7 @@ const ROOFS: Array[PackedScene] = [
 ]
 const WISP := preload("res://scenes/objects/enemy_base.tscn")
 const CHARGE := preload("res://scenes/objects/pickup_boost.tscn")
+const PORTAL := preload("res://scenes/objects/theme_portal.tscn")
 const DORMANT_ROOFS_PER_KIND := 6
 const TUTORIAL_CENTERS := [0.0, 37.0, -48.0, 79.0, 148.0]
 const ROUTE_PATTERNS := [
@@ -30,6 +31,9 @@ var roofs: Array[RoofPlatform] = []
 var pool: Array[Array] = [[], [], [], []]
 var enemies: Array[PaperWisp] = []
 var pickups: Array[LiftCharge] = []
+var portals: Array[Area2D] = []
+var next_portal := 0.0
+var map_floor_y := 0.0
 var row := 0
 var roof_y := 0.0
 var route_x := 0.0
@@ -46,11 +50,13 @@ var previous_was_breakable := false
 var route_pattern := 0
 var mirrored_route := 1.0
 var last_enemy := PaperWisp.Species.WISP
+var seen_enemy_species: Array[PaperWisp.Species] = [PaperWisp.Species.WISP]
 
 
 func _ready() -> void:
 	GameState.start_run()
 	random.randomize()
+	next_portal = random.randf_range(1900.0, 3200.0)
 	camera.position.y = -get_viewport_rect().size.y * 0.32
 	camera_goal = camera.position.y
 	player.position = Vector2(0, -Courier.FEET - 4.0)
@@ -103,6 +109,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_ensure_roofs()
 	_recycle_below(death_zone.position.y + 180.0)
+	for portal in portals.duplicate():
+		if portal.position.y > death_zone.position.y + 180.0:
+			portals.erase(portal)
+			portal.queue_free()
 	fx.advance(delta, player.position + Vector2(0, 16), player.trail_time > 0.0, player.velocity.y < -100.0)
 	hud.refresh()
 	hud.guide(elapsed)
@@ -112,7 +122,13 @@ func _ensure_roofs() -> void:
 	var top := minf(camera_goal, player.position.y) - get_viewport_rect().size.y * 0.84
 	while roof_y > top:
 		_spawn_row()
-		roof_y -= random.randi_range(110, 150)
+		match GameState.biome_index:
+			1:
+				roof_y -= random.randi_range(107, 130)
+			2:
+				roof_y -= random.randi_range(125, 150)
+			_:
+				roof_y -= random.randi_range(110, 150)
 		row += 1
 
 
@@ -145,9 +161,10 @@ func _spawn_row() -> void:
 		shortcut = _add_roof(alternate_kind, Vector2(fork_x, roof_y + vertical_offset), 0.61, true)
 
 	var altitude := -roof_y
-	if row == TUTORIAL_CENTERS.size() + 1 and shortcut != null:
+	var map_height := map_floor_y - roof_y
+	if GameState.biome_index == 0 and row == TUTORIAL_CENTERS.size() + 1 and shortcut != null:
 		_add_enemy(shortcut, PaperWisp.Species.WISP)
-	elif altitude >= 1150.0:
+	elif map_height >= 800.0:
 		since_enemy += 1
 		if since_enemy >= 5 or (since_enemy >= 3 and random.randf() < enemy_chance):
 			since_enemy = 0
@@ -158,6 +175,9 @@ func _spawn_row() -> void:
 		next_pickup += 3000.0
 		var pickup_roof := shortcut if shortcut != null else roof
 		_add_pickup(pickup_roof.position + Vector2(26.0, -75.0))
+	if altitude >= next_portal:
+		next_portal += random.randf_range(3500.0, 5600.0)
+		_add_portal((shortcut if shortcut != null else roof).position + Vector2(0, -78))
 
 
 func _roll_roof() -> RoofPlatform.Kind:
@@ -177,8 +197,16 @@ func _next_enemy(altitude: float) -> PaperWisp.Species:
 	var options: Array[PaperWisp.Species] = [PaperWisp.Species.WISP, PaperWisp.Species.MOTH, PaperWisp.Species.BUD]
 	if altitude >= 2100.0:
 		options.append(PaperWisp.Species.KITE)
-	options.erase(last_enemy)
-	last_enemy = options[random.randi_range(0, options.size() - 1)]
+	# Каждый доступный вид появляется до начала следующего круга.
+	var unseen := options.filter(func(species: PaperWisp.Species) -> bool:
+		return not seen_enemy_species.has(species)
+	)
+	if unseen.is_empty():
+		seen_enemy_species.clear()
+		options.erase(last_enemy)
+		unseen = options
+	last_enemy = unseen[random.randi_range(0, unseen.size() - 1)]
+	seen_enemy_species.append(last_enemy)
 	return last_enemy
 
 
@@ -203,6 +231,45 @@ func _add_enemy(roof: RoofPlatform, species: PaperWisp.Species = PaperWisp.Speci
 	player.add_collision_exception_with(enemy)
 	enemy.add_collision_exception_with(player)
 	enemies.append(enemy)
+
+
+func _add_portal(at: Vector2) -> void:
+	var portal := PORTAL.instantiate() as Area2D
+	portal.set("destination", (GameState.biome_index + random.randi_range(1, GameState.BIOMES.size() - 1)) % GameState.BIOMES.size())
+	world.add_child(portal)
+	portal.position = at
+	portal.entered.connect(_on_portal_entered, CONNECT_DEFERRED)
+	portals.append(portal)
+
+
+func _on_portal_entered(portal: Area2D) -> void:
+	if dead or not is_instance_valid(portal) or not portals.has(portal):
+		return
+	var destination: int = portal.destination
+	for previous in portals:
+		previous.queue_free()
+	portals.clear()
+	for pickup in pickups:
+		pickup.queue_free()
+	pickups.clear()
+	for roof in roofs.duplicate():
+		_reclaim_roof(roof)
+
+	GameState.change_biome(destination)
+	GameState.award(250)
+	player.position.x = 0.0
+	player.velocity.x = 0.0
+	player.launch()
+	map_floor_y = player.position.y + Courier.FEET + 6.0
+	roof_y = map_floor_y
+	row = 0
+	route_x = 0.0
+	previous_was_breakable = false
+	next_pickup = -map_floor_y + 900.0
+	next_portal = -map_floor_y + random.randf_range(3000.0, 5200.0)
+	_ensure_roofs()
+	fx.burst(player.position, Color("#f0c7ff"), 2.0)
+	hud.show_biome()
 
 
 func _add_pickup(at: Vector2) -> void:

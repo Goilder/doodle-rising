@@ -1,0 +1,29 @@
+class_name ThemePortal
+extends Area2D
+
+signal entered(portal: ThemePortal)
+var age := 0.0
+var destination := 1
+
+
+func _ready() -> void:
+	body_entered.connect(_on_body_entered)
+
+
+func _process(delta: float) -> void:
+	age += delta
+	queue_redraw()
+
+
+func _on_body_entered(body: Node2D) -> void:
+	if body is Courier:
+		entered.emit(self)
+
+
+func _draw() -> void:
+	var pulse := 1.0 + sin(age * 3.2) * 0.08
+	var tint := Color("#d6b7ef") if destination == 1 else Color("#f0bd95")
+	draw_circle(Vector2.ZERO, 48.0 * pulse, Color(tint, 0.10), true, -1.0, true)
+	draw_arc(Vector2.ZERO, 34.0 * pulse, age, age + TAU * 0.78, 40, Color(tint, 0.75), 5.0, true)
+	draw_arc(Vector2.ZERO, 24.0, -age * 1.4, -age * 1.4 + TAU * 0.64, 32, Color("#fff1d2"), 2.5, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-14),Vector2(14,0),Vector2(0,14),Vector2(-14,0)]), Color(tint,0.82))
