@@ -15,10 +15,17 @@ func _ready() -> void:
 	roof.scale = Vector2(1.13, 1.02)
 	add_child(roof)
 	add_child(courier)
-	courier.position = Vector2(221, 130)
+	courier.position = Vector2(size.x * 0.5 - 4.0, 130)
+	resized.connect(_center_art)
 	courier.scale = Vector2(1.60, 1.60)
 	courier.wind = 270.0
 	courier.rotation = -0.16
+
+
+func _center_art() -> void:
+	courier.position.x = size.x * 0.5 - 4.0
+	get_child(0).position.x = size.x * 0.5
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -29,7 +36,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var center := Vector2(225, 150)
+	var center := Vector2(size.x * 0.5, 150)
 	draw_circle(center, 112.0, Color(0.73, 0.84, 0.89, 0.055), true, -1.0, true)
 	draw_arc(center, 121, -2.94, 1.29, 66, Color(0.91, 0.83, 0.77, 0.25), 1.3, true)
 	draw_arc(center, 133, 0.28, 2.59, 49, Color(0.83, 0.86, 0.84, 0.16), 1.3, true)

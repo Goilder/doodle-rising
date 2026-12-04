@@ -1,5 +1,7 @@
 extends ColorRect
 
+const SOFT := preload("res://scripts/soft_shape.gd")
+
 var layer_index := 0
 var haze := GradientTexture2D.new()
 
@@ -90,10 +92,9 @@ func _draw_tower(point: Vector2, width: float, height: float, style: int) -> voi
 	var right := point + Vector2(width * 0.5, 0)
 	var front := point + Vector2(0, width * 0.26)
 	var down := Vector2(0, height)
-	draw_colored_polygon(PackedVector2Array([left, front, front + down, left + down]), Color(0.50, 0.49, 0.65, 0.32))
-	draw_colored_polygon(PackedVector2Array([front, right, right + down, front + down]), Color(0.22, 0.27, 0.43, 0.31))
-	draw_colored_polygon(PackedVector2Array([left, top, right, front]), Color(0.75, 0.65, 0.70, 0.28))
-	draw_line(top, right, Color(1.0, 0.80, 0.73, 0.21), 1.2, true)
+	draw_colored_polygon(SOFT.rounded([left, front, front + down, left + down], 6.0), Color(0.50, 0.49, 0.65, 0.23))
+	draw_colored_polygon(SOFT.rounded([front, right, right + down, front + down], 6.0), Color(0.27, 0.31, 0.44, 0.25))
+	draw_colored_polygon(SOFT.rounded([left, top, right, front], 6.0), Color(0.75, 0.65, 0.70, 0.22))
 	for level in range(1, floori(height / 16.0)):
 		if (style + level) % 4 == 0:
 			continue

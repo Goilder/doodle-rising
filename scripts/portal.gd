@@ -21,6 +21,7 @@ func _on_body_entered(body: Node2D) -> void:
 
 
 func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.88)
 	var pulse := 1.0 + sin(age * 3.2) * 0.08
 	var tint := Color("#d6b7ef") if destination == 1 else Color("#f0bd95")
 	draw_circle(Vector2.ZERO, 48.0 * pulse, Color(tint, 0.10), true, -1.0, true)

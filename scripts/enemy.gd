@@ -4,13 +4,15 @@ extends CharacterBody2D
 enum Species { WISP, MOTH, BUD, KITE }
 
 const PATROL_SPEED := 120.0
-const PATROL_RANGE := 100.0
-const CONTACT_HALF_WIDTH := 26.0
-const CONTACT_HALF_HEIGHT := 20.0
+const PATROL_RANGE := 76.0
+const CONTACT_HALF_WIDTH := 21.0
+const CONTACT_HALF_HEIGHT := 16.0
+const ART_SCALE := 0.8
 const PALETTE := [
 	Color("#c2a8d7"), Color("#efb893"), Color("#a8c8a9"), Color("#de9fae"),
 ]
 const INK := Color("#4c405b")
+const SOFT := preload("res://scripts/soft_shape.gd")
 
 var roof: RoofPlatform
 var species: Species = Species.WISP
@@ -48,17 +50,17 @@ func _patrol_offset() -> Vector2:
 	match species:
 		Species.MOTH:
 			var arc := age * TAU / 3.25
-			return Vector2(sin(arc) * reach * 0.84, -85.0 - 20.0 * cos(arc * 2.0))
+			return Vector2(sin(arc) * reach * 0.84, -69.0 - 18.0 * cos(arc * 2.0))
 		Species.BUD:
 			var hop := clampf((fposmod(age, 1.72) - 0.38) / 0.66, 0.0, 1.0)
-			return Vector2(sin(age * 1.35) * reach * 0.68, -49.0 - sin(hop * PI) * 51.0)
+			return Vector2(sin(age * 1.35) * reach * 0.68, -42.0 - sin(hop * PI) * 46.0)
 		Species.KITE:
 			var cycle := fposmod(age, 3.0) / 1.50
 			var dash := smoothstep(0.35, 0.80, fposmod(cycle, 1.0))
 			var direction := 1.0 if cycle < 1.0 else -1.0
-			return Vector2(lerpf(-reach, reach, dash) * direction, -65.0 - sin(dash * PI) * 20.0)
+			return Vector2(lerpf(-reach, reach, dash) * direction, -55.0 - sin(dash * PI) * 17.0)
 	var distance := fposmod(reach + PATROL_SPEED * age, reach * 4.0)
-	return Vector2(reach - absf(distance - 2.0 * reach), -63.0)
+	return Vector2(reach - absf(distance - 2.0 * reach), -52.0)
 
 
 func contact_with(player: Courier) -> int:
@@ -68,9 +70,9 @@ func contact_with(player: Courier) -> int:
 	var now_feet := body_delta.y + Courier.FEET
 	if player.descending and before_feet <= -CONTACT_HALF_HEIGHT and now_feet >= -CONTACT_HALF_HEIGHT:
 		var fraction := inverse_lerp(before_feet, now_feet, -CONTACT_HALF_HEIGHT)
-		if absf(lerpf(old_delta.x, body_delta.x, fraction)) <= CONTACT_HALF_WIDTH + 17.0:
+		if absf(lerpf(old_delta.x, body_delta.x, fraction)) <= CONTACT_HALF_WIDTH + 13.0:
 			return 1
-	if $Contact.overlaps_body(player) and absf(body_delta.x) <= 46.0 and absf(body_delta.y) < 48.0:
+	if $Contact.overlaps_body(player) and absf(body_delta.x) <= 36.0 and absf(body_delta.y) < 40.0:
 		return -1
 	return 0
 
@@ -79,7 +81,7 @@ func _draw() -> void:
 	var color_top := pigment()
 	var color_fold := color_top.darkened(0.21)
 	var bob := sin(age * 6.0) * 1.7
-	draw_set_transform(Vector2(0, bob))
+	draw_set_transform(Vector2(0, bob), 0.0, Vector2.ONE * ART_SCALE)
 	match species:
 		Species.MOTH:
 			_draw_moth(color_top, color_fold)
@@ -136,6 +138,7 @@ func _draw_kite(top: Color, fold: Color) -> void:
 
 
 func _sheet(points: PackedVector2Array, tint: Color) -> void:
-	draw_colored_polygon(points, tint)
-	points.append(points[0])
-	draw_polyline(points, tint.darkened(0.29), 1.7, true)
+	var corners: Array[Vector2] = []
+	for point in points:
+		corners.append(point)
+	SOFT.fill(self, SOFT.rounded(corners, 7.0), tint)

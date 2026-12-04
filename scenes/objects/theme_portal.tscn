@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/portal.gd" id="1"]
 [sub_resource type="CircleShape2D" id="PortalShape"]
-radius = 34.0
+radius = 30.0
 
 [node name="ThemePortal" type="Area2D"]
 collision_layer = 8

@@ -12,7 +12,8 @@ const ACCEL := 4200.0
 const FRICTION := 5200.0
 const COYOTE_TIME := 0.10
 const JUMP_BUFFER := 0.12
-const FEET := 32.0
+const FEET := 24.0
+const ART_SCALE := 0.75
 const DOUBLE_TAP_TIME := 0.28
 
 @onready var art: PaperArt = $Art
@@ -143,13 +144,13 @@ func _steering() -> float:
 func _animate_scale(y_scale: float, ease_from_landing: bool = false) -> void:
 	if squash != null and squash.is_running():
 		squash.kill()
-	var target := Vector2(2.0 - y_scale, y_scale)
+	var target := Vector2(2.0 - y_scale, y_scale) * ART_SCALE
 	squash = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if ease_from_landing:
 		squash.tween_property(art, "scale", target, 0.035)
 	else:
 		art.scale = target
-	squash.tween_property(art, "scale", Vector2.ONE, 0.15)
+	squash.tween_property(art, "scale", Vector2.ONE * ART_SCALE, 0.15)
 
 
 func _update_art(axis: float) -> void:

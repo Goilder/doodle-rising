@@ -10,6 +10,7 @@ var score_value: Label
 var record_value: Label
 var boost_button: Button
 var biome_label: Label
+var biome_banner: Control
 var biome_tween: Tween
 var cells: Array[ColorRect] = []
 var pause_overlay: ColorRect
@@ -26,7 +27,7 @@ func _ready() -> void:
 	low_quality = int(GameState.settings["quality"]) == 2
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = FlightUI.THEME
+	root.theme = FlightUI.appearance_theme()
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -44,24 +45,28 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 	record_value = _metric(top, "РЕКОРД", FlightUI.SOFT)
-	var pause_button := FlightUI.button("", func() -> void: pause_pressed.emit(), false, 62)
+	var pause_button := FlightUI.button("", func() -> void: pause_pressed.emit(), false, 72)
 	pause_button.name = "PauseButton"
 	pause_button.draw.connect(func() -> void:
 		var middle := pause_button.size * 0.5
 		for x in [-5.0, 5.0]:
-			pause_button.draw_line(middle + Vector2(x, -9), middle + Vector2(x, 9), FlightUI.CREAM, 3.0, true)
+			pause_button.draw_line(middle + Vector2(x, -9), middle + Vector2(x, 9), root.theme.get_color("font_color", "Button"), 3.0, true)
 	)
-	pause_button.custom_minimum_size.x = 63
+	pause_button.custom_minimum_size.x = 72
 	pause_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pause_button.tooltip_text = "Пауза"
 	pause_button.focus_mode = Control.FOCUS_NONE
 	top.add_child(pause_button)
 
+	var banner_slot := CenterContainer.new()
+	banner_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(banner_slot)
+	banner_slot.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	banner_slot.offset_top = 138
+	biome_banner = FlightUI.panel(banner_slot, &"MetricSurface")
 	biome_label = FlightUI.label("", 23, FlightUI.PEACH, true)
-	root.add_child(biome_label)
-	biome_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	biome_label.offset_top = 126
-	biome_label.modulate.a = 0.0
+	biome_banner.add_child(biome_label)
+	biome_banner.modulate.a = 0.0
 
 	var bottom := CenterContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -69,7 +74,7 @@ func _ready() -> void:
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -126
 	bottom.offset_bottom = -27
-	var boost_frame := FlightUI.panel(bottom, Color(0.14, 0.16, 0.23, 0.92))
+	var boost_frame := FlightUI.panel(bottom, &"DockSurface")
 	var lift := HBoxContainer.new()
 	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lift.add_theme_constant_override("separation", 18)
@@ -89,7 +94,7 @@ func _ready() -> void:
 		cell.custom_minimum_size = Vector2(26, 11)
 		bar.add_child(cell)
 		cells.append(cell)
-	boost_button = FlightUI.button("Взлёт", func() -> void: boost_pressed.emit(), true, 55)
+	boost_button = FlightUI.button("Взлёт", func() -> void: boost_pressed.emit(), true, 65)
 	boost_button.focus_mode = Control.FOCUS_NONE
 	boost_button.custom_minimum_size.x = 132
 	lift.add_child(boost_button)
@@ -101,7 +106,7 @@ func _ready() -> void:
 	guide_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	pause_overlay = ColorRect.new()
-	pause_overlay.color = Color(0.07, 0.08, 0.16, 0.78)
+	pause_overlay.color = Color(0.10, 0.13, 0.21, 0.63)
 	root.add_child(pause_overlay)
 	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var pause_column := FlightUI.layout(pause_overlay, Vector2(410, 0), 16)
@@ -121,13 +126,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _metric(parent: Control, title: String, tint: Color) -> Label:
-	var frame := FlightUI.panel(parent, Color(0.15, 0.17, 0.25, 0.88))
+func _metric(parent: Control, title: String, tone: StringName) -> Label:
+	var frame := FlightUI.panel(parent, &"MetricSurface")
 	var labels := VBoxContainer.new()
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	labels.add_theme_constant_override("separation", -4)
 	frame.add_child(labels)
-	labels.add_child(FlightUI.label(title, 19, tint, true))
+	labels.add_child(FlightUI.label(title, 19, tone, true))
 	var value := FlightUI.label("0", 37, FlightUI.CREAM, true)
 	value.custom_minimum_size.x = 73
 	labels.add_child(value)
@@ -145,8 +150,11 @@ func refresh() -> void:
 	if previous_charge != GameState.charge:
 		previous_charge = GameState.charge
 		boost_button.disabled = previous_charge < 5
+		var light := GameState.is_light_theme()
+		var charged := Color("#a97019") if light else GOLD
+		var drained := Color("#b1bfcc") if light else Color("#49586c")
 		for index in cells.size():
-			cells[index].color = GOLD if index < previous_charge else Color("#40506a")
+			cells[index].color = charged if index < previous_charge else drained
 	var alpha := 1.0
 	if previous_charge == 5 and not low_quality:
 		alpha = 0.82 + sin(elapsed * 6.5) * 0.18
@@ -167,9 +175,9 @@ func show_biome() -> void:
 	if biome_tween != null:
 		biome_tween.kill()
 	biome_label.text = GameState.current_biome
-	biome_label.modulate.a = 1.0
+	biome_banner.modulate.a = 1.0
 	biome_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
-	biome_tween.tween_property(biome_label, "modulate:a", 0.0, 0.65).set_delay(1.8)
+	biome_tween.tween_property(biome_banner, "modulate:a", 0.0, 0.65).set_delay(1.8)
 
 
 func show_pause(paused: bool) -> void:

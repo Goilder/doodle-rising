@@ -6,7 +6,8 @@ var elapsed := 0.0
 func _draw() -> void:
 	var alpha := clampf((10.0 - elapsed) * 0.8, 0.0, 1.0)
 	var pulse := 0.64 + 0.25 * sin(elapsed * 4.2)
-	var tint := Color(0.96, 0.92, 0.84, alpha * pulse)
+	var tone := Color("#36586b") if GameState.is_light_theme() else Color("#f5ead6")
+	var tint := Color(tone, alpha * pulse)
 	var center := Vector2(size.x * 0.5, size.y * 0.83)
 	if elapsed < 2.4:
 		var lift := fmod(elapsed * 28.0, 21.0)

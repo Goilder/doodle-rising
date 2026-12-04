@@ -1,9 +1,10 @@
 extends Node
 
 signal biome_changed
+signal appearance_changed
 
 const SAVE_PATH := "user://save.cfg"
-const DEFAULTS := {"master": 1.0, "music": 0.8, "sfx": 0.9, "control_scheme": 0, "quality": 0}
+const DEFAULTS := {"master": 1.0, "music": 0.8, "sfx": 0.9, "control_scheme": 0, "quality": 0, "appearance": 0}
 const BIOMES := ["Бумажный город", "Лунная оранжерея", "Медный закат"]
 
 var settings := DEFAULTS.duplicate()
@@ -32,8 +33,20 @@ func _ready() -> void:
 		var value: Variant = config.get_value("settings", key, DEFAULTS[key])
 		if key in ["master", "music", "sfx"]:
 			settings[key] = clampf(float(value), 0.0, 1.0)
+		elif key == "appearance":
+			settings[key] = clampi(int(value), 0, 1)
 		else:
 			settings[key] = clampi(int(value), 0, 2)
+
+
+func is_light_theme() -> bool:
+	return int(settings["appearance"]) == 1
+
+
+func toggle_theme() -> void:
+	settings["appearance"] = 0 if is_light_theme() else 1
+	save_progress()
+	appearance_changed.emit()
 
 
 func start_run() -> void:

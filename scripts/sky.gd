@@ -37,6 +37,7 @@ func _ready() -> void:
 		parallax.add_child(art)
 		scenery.append(art)
 	GameState.biome_changed.connect(_refresh_biome)
+	GameState.appearance_changed.connect(_refresh_biome)
 	_refresh_biome()
 
 	var shade_canvas := CanvasLayer.new()
@@ -105,5 +106,6 @@ func _refresh_biome() -> void:
 		Vector3(1.0, 1.0, 1.0), Vector3(0.69, 0.94, 1.34), Vector3(1.29, 0.86, 0.69)
 	][GameState.biome_index]
 	atmosphere_material.set_shader_parameter("biome_tint", tint)
+	atmosphere_material.set_shader_parameter("daylight", GameState.is_light_theme())
 	for art in scenery:
 		art.queue_redraw()

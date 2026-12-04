@@ -10,13 +10,9 @@ const WISP := preload("res://scenes/objects/enemy_base.tscn")
 const CHARGE := preload("res://scenes/objects/pickup_boost.tscn")
 const PORTAL := preload("res://scenes/objects/theme_portal.tscn")
 const DORMANT_ROOFS_PER_KIND := 6
-const TUTORIAL_CENTERS := [0.0, 37.0, -48.0, 79.0, 148.0]
-const ROUTE_PATTERNS := [
-	[0.0, -110.0, -190.0, -126.0, 18.0, 156.0, 208.0, 88.0],
-	[120.0, 192.0, 126.0, -17.0, -161.0, -206.0, -82.0, 54.0],
-	[-126.0, 10.0, 147.0, 92.0, -42.0, -160.0, -96.0, 42.0],
-	[28.0, -112.0, -65.0, 73.0, 208.0, 116.0, -24.0, -160.0],
-]
+const TUTORIAL_CENTERS := [0.0, 28.0, -60.0, 48.0, 113.0]
+const ROUTE_EDGE := 252.0
+const MAX_ROUTE_STEP := 174.0
 const SHAKE_DURATION := 0.10
 
 @onready var player: Courier = $World/Courier
@@ -47,8 +43,7 @@ var shake := 0.0
 var camera_goal := 0.0
 var dead := false
 var previous_was_breakable := false
-var route_pattern := 0
-var mirrored_route := 1.0
+var previous_gap := 105
 var last_enemy := PaperWisp.Species.WISP
 var seen_enemy_species: Array[PaperWisp.Species] = [PaperWisp.Species.WISP]
 
@@ -113,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		if portal.position.y > death_zone.position.y + 180.0:
 			portals.erase(portal)
 			portal.queue_free()
-	fx.advance(delta, player.position + Vector2(0, 16), player.trail_time > 0.0, player.velocity.y < -100.0)
+	fx.advance(delta, player.position + Vector2(0, 12), player.trail_time > 0.0, player.velocity.y < -100.0)
 	hud.refresh()
 	hud.guide(elapsed)
 
@@ -122,14 +117,19 @@ func _ensure_roofs() -> void:
 	var top := minf(camera_goal, player.position.y) - get_viewport_rect().size.y * 0.84
 	while roof_y > top:
 		_spawn_row()
-		match GameState.biome_index:
-			1:
-				roof_y -= random.randi_range(107, 130)
-			2:
-				roof_y -= random.randi_range(125, 150)
-			_:
-				roof_y -= random.randi_range(110, 150)
+		roof_y -= _next_gap()
 		row += 1
+
+
+func _next_gap() -> int:
+	var longest: int = [145, 130, 148][GameState.biome_index]
+	var shortest: int = [86, 82, 95][GameState.biome_index]
+	# Короткие связки перемежаются более свободными прыжками.
+	var gap := random.randi_range(shortest, longest)
+	if absi(gap - previous_gap) < 12:
+		gap = longest if previous_gap < (shortest + longest) / 2.0 else shortest
+	previous_gap = gap
+	return gap
 
 
 func _spawn_row() -> void:
@@ -138,27 +138,26 @@ func _spawn_row() -> void:
 		_add_roof(RoofPlatform.Kind.NORMAL, Vector2(route_x, roof_y))
 		return
 
-	var beat := (row - TUTORIAL_CENTERS.size()) % 8
-	if beat == 0:
-		route_pattern = (route_pattern + random.randi_range(1, ROUTE_PATTERNS.size() - 1)) % ROUTE_PATTERNS.size()
-		mirrored_route = -1.0 if random.randf() < 0.5 else 1.0
-	var target_x := float(ROUTE_PATTERNS[route_pattern][beat]) * mirrored_route
-	target_x += random.randf_range(-24.0, 24.0)
-	route_x = move_toward(route_x, target_x, 148.0)
-
+	var target_x := random.randf_range(-ROUTE_EDGE, ROUTE_EDGE)
+	if random.randf() < 0.20:
+		target_x = clampf(route_x + random.randf_range(-60.0, 60.0), -ROUTE_EDGE, ROUTE_EDGE)
+	# Основная опора остаётся достижимой даже между двумя движущимися крышами.
+	route_x = move_toward(route_x, target_x, MAX_ROUTE_STEP)
 	var kind := _roll_roof()
-	var x := clampf(route_x, -192.0, 192.0) if kind == RoofPlatform.Kind.MOVING else route_x
-	var roof := _add_roof(kind, Vector2(x, roof_y))
+	var roof := _add_roof(kind, Vector2(route_x, roof_y), random.randf_range(0.73, 1.03))
 	var shortcut: RoofPlatform
-	if beat in [1, 2, 5, 6]:
-		var alternate_kind := RoofPlatform.Kind.SPRING if beat in [2, 6] else RoofPlatform.Kind.NORMAL
-		var alternate_side := -1.0 if x >= 0.0 else 1.0
-		var fork_x := alternate_side * clampf(206.0 - absf(x) * 0.20, 162.0, 206.0)
-		var vertical_offset := 30.0 if beat in [1, 5] else -20.0
-		# При двух близких крышах расширяем развилку, чтобы они не сливались с главной веткой.
-		if absf(fork_x - x) < 201.0:
-			fork_x = alternate_side * 229.0
-		shortcut = _add_roof(alternate_kind, Vector2(fork_x, roof_y + vertical_offset), 0.61, true)
+	var first_fork := row == TUTORIAL_CENTERS.size()
+	var second_fork := row == TUTORIAL_CENTERS.size() + 1
+	if first_fork or second_fork or random.randf() < 0.52:
+		var spring := first_fork or (not second_fork and random.randf() < 0.32)
+		var alternate_kind := RoofPlatform.Kind.SPRING if spring else RoofPlatform.Kind.NORMAL
+		var reach := random.randf_range(172.0, 252.0)
+		var direction := -1.0 if route_x > 0.0 else 1.0
+		if absf(route_x) < 32.0 and random.randf() < 0.5:
+			direction = -direction
+		var fork_x := clampf(route_x + direction * reach, -277.0, 277.0)
+		var fork_y := roof_y + random.randf_range(-18.0, 27.0)
+		shortcut = _add_roof(alternate_kind, Vector2(fork_x, fork_y), random.randf_range(0.49, 0.69), true)
 
 	var altitude := -roof_y
 	var map_height := map_floor_y - roof_y
@@ -174,7 +173,7 @@ func _spawn_row() -> void:
 	if altitude >= next_pickup:
 		next_pickup += 3000.0
 		var pickup_roof := shortcut if shortcut != null else roof
-		_add_pickup(pickup_roof.position + Vector2(26.0, -75.0))
+		_add_pickup(pickup_roof.position + Vector2(20.0, -59.0))
 	if altitude >= next_portal:
 		next_portal += random.randf_range(3500.0, 5600.0)
 		_add_portal((shortcut if shortcut != null else roof).position + Vector2(0, -78))
