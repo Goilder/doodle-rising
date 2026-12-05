@@ -113,10 +113,20 @@ func _add_catalog(column: VBoxContainer) -> void:
 func _draw_thumbnail(button: Button, id: String) -> void:
 	var style: Dictionary = SKINS.CATALOG[id]
 	var center := button.size * 0.5
-	SOFT.ellipse(button, center + Vector2(1, 9), Vector2(11, 6), style["coat"])
-	SOFT.ellipse(button, center + Vector2(0, -4), Vector2(12, 10), style["face"])
+	var face: Color = style["face"]
+	SOFT.ellipse(button, center + Vector2(1, 9), Vector2(10, 6), style["coat"])
+	SOFT.ellipse(button, center + Vector2(-9, 0), Vector2(6, 3.4), face.darkened(0.13))
+	SOFT.ellipse(button, center + Vector2(1, -3), Vector2(10.5, 9), face)
 	button.draw_line(center + Vector2(-9, 4), center + Vector2(8, 4), style["scarf"], 3.2, true)
-	button.draw_circle(center + Vector2(4, -5), 1.65, Color("#415064"), true, -1.0, true)
+	var cap := PaperArt.CAP
+	if id == "breeze":
+		cap = Color("#e8bc78")
+	elif id == "frost":
+		cap = Color("#a6bde3")
+	SOFT.ellipse(button, center + Vector2(-1, -11), Vector2(10, 4.5), cap)
+	SOFT.ellipse(button, center + Vector2(4, -9), Vector2(8, 2.3), cap.darkened(0.14))
+	button.draw_circle(center + Vector2(4, -3), 1.45, PaperArt.INK, true, -1.0, true)
+	button.draw_circle(center + Vector2(1, 0), 2.1, face.lerp(Color("#e38964"), 0.65), true, -1.0, true)
 	if not GameState.unlocked_skins.has(id):
 		button.draw_circle(center + Vector2(16, 11), 3.4, button.get_theme_color("font_color"), false, 1.45, true)
 

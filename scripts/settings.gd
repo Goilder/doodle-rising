@@ -32,6 +32,7 @@ func _ready() -> void:
 	FlightUI.space(column, 10)
 	reset_button = FlightUI.button("Сбросить рекорд", _reset)
 	column.add_child(reset_button)
+	column.add_child(FlightUI.button("Конфиденциальность", _open_privacy))
 	column.add_child(FlightUI.button("В меню", _back))
 
 
@@ -114,3 +115,8 @@ func _reset() -> void:
 func _back() -> void:
 	GameState.save_progress()
 	SceneRouter.go(SceneRouter.MENU)
+
+
+func _open_privacy() -> void:
+	GameState.save_progress()
+	SceneRouter.go(SceneRouter.PRIVACY)

@@ -5,7 +5,6 @@ uniform float drift = 1.0;
 uniform int quality = 0;
 uniform bool daylight = false;
 uniform bool cinematic = false;
-uniform float flight_focus = 0.0;
 uniform sampler2D light_mask : filter_linear, repeat_disable;
 uniform vec3 biome_tint = vec3(1.0, 1.0, 1.0);
 uniform vec3 light_tint = vec3(1.0, 0.88, 0.70);
@@ -47,7 +46,7 @@ void fragment() {
 	float rim = smoothstep(0.25, 0.78, length((uv - vec2(0.50, 0.44)) * vec2(1.0, 0.90)));
 	sky = mix(sky, daylight ? vec3(0.39, 0.47, 0.62) : vec3(0.086, 0.094, 0.151), rim * 0.27);
 	if (cinematic) {
-		vec3 light = texture(light_mask, uv).rgb * mix(1.0, 0.66, flight_focus);
+		vec3 light = texture(light_mask, uv).rgb;
 		if (daylight) {
 			float diffusion = light.r * 0.24 + light.g * 0.36 + light.b * 0.11;
 			sky = mix(sky * (1.0 - rim * 0.16), light_tint, diffusion);
@@ -56,8 +55,5 @@ void fragment() {
 			sky = sky * (1.0 - rim * 0.21) + light_tint * (light.r * 0.18 + light.g * 0.31 + light.b * 0.083);
 		}
 	}
-	float corridor = smoothstep(0.06, 0.46, min(uv.x, 1.0 - uv.x));
-	vec3 backdrop = daylight ? vec3(0.45, 0.50, 0.56) : vec3(0.084, 0.103, 0.162);
-	sky = mix(sky, backdrop, flight_focus * (0.13 + corridor * 0.15));
 	COLOR = vec4(sky, 1.0);
 }

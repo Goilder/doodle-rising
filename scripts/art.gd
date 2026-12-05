@@ -2,7 +2,12 @@ class_name PaperArt
 extends Node2D
 
 const SOFT := preload("res://scripts/soft_shape.gd")
-const INK := Color("#4c485b")
+const INK := Color("#362b2a")
+const AMBER := Color("#ddaa63")
+const CAP := Color("#2b3c4d")
+const CAP_LIGHT := Color("#405264")
+const SATCHEL := Color("#eed3a2")
+const SATCHEL_SHADOW := Color("#af8059")
 const SKINS := preload("res://scripts/courier_skins.gd")
 const TOON := preload("res://shaders/toon_outline.gdshader")
 const World := preload("res://scripts/world_style.gd")
@@ -103,48 +108,108 @@ func _draw() -> void:
 	var tail := clampf(wind * facing * 0.019 + sin(clock * 10.0) * 2.7 - fall * 14.0, -20.0, 18.0)
 	tail += boost_glow * 12.0
 	var palette: Dictionary = SKINS.CATALOG[skin_id]
-	var scarf: Color = palette["scarf"]
-	var coat: Color = palette["coat"]
-	var boots: Color = palette["boots"]
-	var face: Color = palette["face"]
-	SOFT.fill(self, SOFT.rounded([Vector2(-13, 1), Vector2(-30, 2), Vector2(-46, 22 + tail),
-		Vector2(-36, 27 + tail), Vector2(-19, 17), Vector2(-10, 14)], 11.0), scarf)
-	var foot_swing := clampf(absf(wind) / 620.0, 0.0, 1.0) * sin(clock * 13.0) * 3.0
-	SOFT.ellipse(self, Vector2(-14 - fall * 3.0, 28 - rise * 7.0 + foot_swing), Vector2(11, 6), boots)
-	SOFT.ellipse(self, Vector2(14 + fall * 3.0, 28 - rise * 3.0 - foot_swing), Vector2(11, 6), boots)
-	SOFT.ellipse(self, Vector2(1, 15), Vector2(24, 15), coat.darkened(0.13))
-	SOFT.ellipse(self, Vector2(2, 12), Vector2(22, 14), coat)
-	SOFT.ellipse(self, Vector2(11, 18), Vector2(10, 8), Color("#eacba8"))
-	draw_line(Vector2(5, 16), Vector2(11, 20), Color("#bf967c"), 1.4, true)
-	draw_line(Vector2(11, 20), Vector2(17, 15), Color("#bf967c"), 1.4, true)
+	_draw_scarf_tail(palette["scarf"], tail)
+	_draw_body(palette, rise, fall)
 	var nod := Vector2(clampf(wind / 230.0, -2.7, 2.7), landing * 4.0 - rise * 2.0 + fall * 3.0)
 	draw_set_transform(origin + nod, 0.0, silhouette)
-	SOFT.ellipse(self, Vector2(3, -18), Vector2(33, 29), face.darkened(0.16))
-	SOFT.ellipse(self, Vector2(5, -21), Vector2(32, 27), face)
-	SOFT.ellipse(self, Vector2(-7, -39), Vector2(13, 5), Color("#fff9eb"))
-	SOFT.ellipse(self, Vector2(8, 2), Vector2(24, 6), scarf)
-	var antenna := Vector2(-16 + clampf(-wind * facing * 0.011, -7.0, 7.0)
-		+ sin(clock * 8.0) * 1.9, -55 + landing * 3.5)
-	draw_line(Vector2(-11, -44), antenna, Color("#967765"), 2.6, true)
-	draw_circle(antenna, 4.5, Color("#f0c879"), true, -1.0, true)
+	_draw_head(palette["face"], palette["scarf"], fall, pulse)
+	draw_set_transform(origin, 0.0, silhouette)
+	_draw_hand(pulse, palette["coat"], palette["face"], rise)
+	draw_set_transform(Vector2.ZERO)
+	if carrying_mail:
+		_draw_mail_badge()
+
+
+func _draw_scarf_tail(scarf: Color, lift: float) -> void:
+	SOFT.fill(self, SOFT.rounded([Vector2(-13, -2), Vector2(-27, 4), Vector2(-49, 13 + lift * 0.58),
+		Vector2(-44, 23 + lift * 0.58), Vector2(-25, 16), Vector2(-10, 7)], 7.0), scarf.darkened(0.19))
+	SOFT.fill(self, SOFT.rounded([Vector2(-12, -6), Vector2(-34, -3), Vector2(-53, 5 + lift),
+		Vector2(-47, 13 + lift), Vector2(-28, 8), Vector2(-10, 3)], 8.0), scarf)
+
+
+func _draw_body(palette: Dictionary, rise: float, fall: float) -> void:
+	var coat: Color = palette["coat"]
+	var paws: Color = palette["boots"]
+	var scuff := clampf(absf(wind) / 620.0, 0.0, 1.0) * sin(clock * 13.0) * 2.0
+	var back_foot := Vector2(-17 - rise * 5.0, 27 - fall * 2.0 + scuff)
+	var front_foot := Vector2(14 + rise * 8.0, 28 - rise * 9.0 - scuff)
+	SOFT.ellipse(self, back_foot, Vector2(13, 7), paws.darkened(0.18))
+	SOFT.ellipse(self, back_foot + Vector2(0, -2), Vector2(12, 6), paws)
+	SOFT.ellipse(self, Vector2(1, 13), Vector2(24, 18), coat.darkened(0.18))
+	SOFT.ellipse(self, Vector2(3, 10), Vector2(22, 16), coat)
+	SOFT.ellipse(self, Vector2(11, 6), Vector2(11, 11), coat.lightened(0.08))
+	SOFT.ellipse(self, front_foot, Vector2(12, 7), paws.darkened(0.16))
+	SOFT.ellipse(self, front_foot + Vector2(0, -2), Vector2(12, 6), paws)
+	SOFT.ellipse(self, front_foot + Vector2(4, 1), Vector2(4.5, 2.3), paws.darkened(0.21))
+	draw_circle(Vector2(18, 8), 3.0, AMBER, true, -1.0, true)
+	draw_circle(Vector2(19, 8), 1.15, Color("#f3d09a"), true, -1.0, true)
+	_draw_satchel()
+
+
+func _draw_satchel() -> void:
+	draw_line(Vector2(13, -1), Vector2(-14, 18), SATCHEL_SHADOW, 7.2, true)
+	draw_line(Vector2(13, -2), Vector2(-14, 17), SATCHEL, 4.8, true)
+	SOFT.fill(self, SOFT.rounded([Vector2(-23, 12), Vector2(0, 15), Vector2(-1, 31), Vector2(-26, 28)], 5.0), SATCHEL_SHADOW)
+	SOFT.fill(self, SOFT.rounded([Vector2(-23, 11), Vector2(0, 14), Vector2(-2, 28), Vector2(-25, 26)], 5.0), SATCHEL)
+	SOFT.fill(self, SOFT.rounded([Vector2(-23, 11), Vector2(0, 14), Vector2(-12, 22)], 2.4), Color("#f7e1b8"))
+	draw_circle(Vector2(-12, 21), 3.2, Color("#aa563e"), true, -1.0, true)
+	draw_circle(Vector2(-12, 21), 1.5, Color("#ca7452"), true, -1.0, true)
+
+
+func _draw_head(face: Color, scarf: Color, fall: float, pulse: float) -> void:
+	var shade := face.darkened(0.17)
+	var ear_tip := Vector2(-33, -14 + fall * -5.0 + sin(clock * 8.0) * 1.5)
+	SOFT.ellipse(self, Vector2(-17, -25), Vector2(16, 8), shade)
+	SOFT.fill(self, SOFT.rounded([Vector2(-17, -23), ear_tip + Vector2(-7, -3),
+		ear_tip + Vector2(-8, 4), ear_tip + Vector2(4, 9), Vector2(-14, -11)], 7.0), shade)
+	SOFT.fill(self, SOFT.rounded([Vector2(-15, -24), ear_tip + Vector2(-7, -4),
+		ear_tip + Vector2(-6, 3), ear_tip + Vector2(5, 6), Vector2(-12, -11)], 7.0), face.lerp(shade, 0.42))
+	SOFT.ellipse(self, Vector2(3, -17), Vector2(28, 24), shade)
+	SOFT.ellipse(self, Vector2(6, -20), Vector2(27, 23), face)
+	SOFT.ellipse(self, Vector2(2, -31), Vector2(16, 7), face.lightened(0.28))
+	SOFT.ellipse(self, Vector2(21, -11), Vector2(14, 11), face.lightened(0.17))
+	SOFT.ellipse(self, Vector2(9, -12), Vector2(8.5, 6.7), face.lerp(Color("#e38964"), 0.65))
+	SOFT.ellipse(self, Vector2(7, 3), Vector2(24, 7), scarf.darkened(0.17))
+	SOFT.ellipse(self, Vector2(7, 1), Vector2(23, 5), scarf)
+	draw_arc(Vector2(4, -5), 10.0, 0.49, 2.12, 10, scarf.lightened(0.20), 1.3, true)
+	if skin_id != "breeze" and skin_id != "frost":
+		_draw_post_cap()
+	_draw_expression(fall, pulse)
+	_draw_accessory(face)
+
+
+func _draw_post_cap() -> void:
+	SOFT.fill(self, SOFT.rounded([Vector2(-24, -31), Vector2(-22, -43), Vector2(-9, -53),
+		Vector2(7, -53), Vector2(17, -46), Vector2(20, -40), Vector2(7, -34), Vector2(-16, -29)], 9.0), CAP)
+	SOFT.fill(self, SOFT.rounded([Vector2(-21, -41), Vector2(-8, -51), Vector2(7, -51),
+		Vector2(15, -46), Vector2(-4, -46)], 7.0), CAP_LIGHT)
+	SOFT.fill(self, SOFT.rounded([Vector2(-22, -34), Vector2(-5, -43), Vector2(17, -43),
+		Vector2(25, -39), Vector2(25, -35), Vector2(7, -37), Vector2(-13, -30)], 6.0), CAP.darkened(0.25))
+	draw_line(Vector2(-17, -36), Vector2(-3, -42), Color("#a57a55"), 2.0, true)
+	draw_circle(Vector2(-13, -38), 4.2, AMBER, true, -1.0, true)
+	draw_circle(Vector2(-13, -39), 2.3, Color("#f5cb83"), true, -1.0, true)
+
+
+func _draw_expression(fall: float, pulse: float) -> void:
 	var blink := 1.0 - 0.86 * maxf(0.0, 1.0 - absf(fposmod(clock + 0.75, 4.8) - 3.9) * 11.0)
 	if gesture == Gesture.HIT:
 		blink = lerpf(blink, 0.23, pulse)
 	var gaze := Vector2(0, climb * -1.7)
 	var eye_height := 3.6 * blink * (1.0 + fall * 0.18 - boost_glow * 0.19)
-	for x in [9.0, 23.0]:
-		SOFT.ellipse(self, Vector2(x, -21) + gaze, Vector2(2.6, eye_height), INK)
-	SOFT.ellipse(self, Vector2(27, -13), Vector2(4, 2.2), Color("#ecb4a1"))
+	SOFT.ellipse(self, Vector2(9, -23) + gaze, Vector2(2.7, eye_height), INK)
+	SOFT.ellipse(self, Vector2(26, -25) + gaze, Vector2(2.3, eye_height * 0.92), INK)
+	SOFT.ellipse(self, Vector2(29, -15), Vector2(3.9, 2.7), Color("#8e4d3e"))
 	if fall > 0.76 or gesture == Gesture.HIT:
-		SOFT.ellipse(self, Vector2(16, -13), Vector2(3.0, 3.5), INK)
+		SOFT.ellipse(self, Vector2(25, -8), Vector2(3.0, 3.3), INK)
+	elif climb > 0.5:
+		SOFT.fill(self, SOFT.rounded([Vector2(19, -12), Vector2(25, -10), Vector2(31, -13),
+			Vector2(29, -7), Vector2(25, -3), Vector2(21, -6)], 3.9), INK)
+		SOFT.ellipse(self, Vector2(25, -5.8), Vector2(2.4, 1.6), Color("#d38769"))
 	else:
-		draw_arc(Vector2(16, -14), 3.9, 0.18, 2.65, 12, INK, 1.55, true)
-	_draw_accessory(face)
-	draw_set_transform(origin, 0.0, silhouette)
-	_draw_hand(pulse, coat, face)
-	draw_set_transform(Vector2.ZERO)
-	if carrying_mail:
-		_draw_mail_badge()
+		draw_arc(Vector2(24, -11), 5.1, 0.12, 2.42, 12, INK, 1.65, true)
+	var whisker := Color("#987256")
+	draw_line(Vector2(8, -11), Vector2(-3, -13), whisker, 1.05, true)
+	draw_line(Vector2(8, -9), Vector2(-2, -6), whisker, 1.05, true)
 
 
 func _draw_mail_badge() -> void:
@@ -165,8 +230,8 @@ func _gesture_pulse() -> float:
 	return smoothstep(0.0, 0.21, phase) * (1.0 - smoothstep(0.43, 1.0, phase))
 
 
-func _draw_hand(pulse: float, coat: Color, face: Color) -> void:
-	var hand := Vector2(19, 17)
+func _draw_hand(pulse: float, coat: Color, face: Color, rise: float) -> void:
+	var hand := Vector2(26 + rise * 16.0, 10 - rise * 28.0)
 	match gesture:
 		Gesture.THROW:
 			hand += Vector2(23, -29) * pulse
@@ -178,8 +243,11 @@ func _draw_hand(pulse: float, coat: Color, face: Color) -> void:
 			hand += Vector2(13, -17) * pulse
 		Gesture.HIT:
 			hand += Vector2(9, -22) * pulse
-	draw_line(Vector2(12, 14), hand, coat.darkened(0.12), 6.4, true)
-	SOFT.ellipse(self, hand, Vector2(4.6, 4.0), face.darkened(0.04))
+	draw_line(Vector2(16, 11), hand, coat.darkened(0.14), 9.0, true)
+	draw_line(Vector2(16, 9), hand, coat, 6.5, true)
+	SOFT.ellipse(self, hand, Vector2(6.6, 5.8), face.darkened(0.11))
+	SOFT.ellipse(self, hand + Vector2(0, -1.0), Vector2(5.7, 4.7), face)
+	draw_arc(hand + Vector2(1, -0.5), 3.2, 4.04, 5.46, 7, face.darkened(0.22), 0.9, true)
 
 
 func _draw_accessory(face: Color) -> void:

@@ -3,13 +3,18 @@ extends Node
 const HERO := preload("res://scripts/menu_art.gd")
 const MENU_ICON := preload("res://scripts/menu_icon.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
+const CITY_ART := preload("res://ui/menu/paper-city-menu.jpg")
 
 var interface_root: Control
 var theme_button: MENU_ICON
+var city_backing := ColorRect.new()
+var city_art := TextureRect.new()
+var city_grade := Gradient.new()
 
 
 func _ready() -> void:
 	interface_root = FlightUI.layer(self)
+	_add_city_scene()
 	theme_button = _icon(MENU_ICON.Glyph.SUN, "Светлая тема", GameState.toggle_theme, Vector2(80, 80))
 	theme_button.name = "ThemeButton"
 	interface_root.add_child(theme_button)
@@ -23,7 +28,7 @@ func _ready() -> void:
 	heading.name = "Heading"
 	heading.add_theme_constant_override("separation", 0)
 	heading.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_centered(heading, -113.0, -113.0)
+	_centered(heading, -141.0, -141.0)
 	var title := FlightUI.label("Doodle\nRising", FlightUI.Text.WORDMARK)
 	title.add_theme_constant_override("line_spacing", -8)
 	heading.add_child(title)
@@ -35,7 +40,8 @@ func _ready() -> void:
 
 	var hero := HERO.new()
 	hero.name = "Hero"
-	_centered(hero, -129.0, 130.0)
+	hero.featured = true
+	_centered(hero, -65.0, 190.0)
 
 	var actions := VBoxContainer.new()
 	actions.name = "Actions"
@@ -58,6 +64,42 @@ func _ready() -> void:
 	_refresh_theme()
 
 
+func _add_city_scene() -> void:
+	city_backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface_root.add_child(city_backing)
+	city_backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	city_art.texture = CITY_ART
+	city_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	city_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	city_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface_root.add_child(city_art)
+	city_art.set_anchor(SIDE_LEFT, 0.5, true)
+	city_art.set_anchor(SIDE_RIGHT, 0.5, true)
+	city_art.set_anchor(SIDE_BOTTOM, 1.0, true)
+	interface_root.resized.connect(_fit_city_scene)
+	_fit_city_scene()
+
+	city_grade.offsets = PackedFloat32Array([0.0, 0.34, 0.58, 0.84, 1.0])
+	var wash := GradientTexture2D.new()
+	wash.gradient = city_grade
+	wash.width = 8
+	wash.height = 256
+	wash.fill_to = Vector2(0, 1)
+	var wash_view := TextureRect.new()
+	wash_view.texture = wash
+	wash_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wash_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	city_art.add_child(wash_view)
+	wash_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _fit_city_scene() -> void:
+	var half_width := minf(interface_root.size.x, interface_root.size.y * 0.78) * 0.5
+	city_art.offset_left = -half_width
+	city_art.offset_right = half_width
+
+
 func _start_free_flight() -> void:
 	if not SceneRouter.transitioning:
 		GameState.selected_contract = Contract.Kind.NONE
@@ -68,6 +110,13 @@ func _start_free_flight() -> void:
 func _refresh_theme() -> void:
 	interface_root.theme = FlightUI.appearance_theme()
 	var daylight := GameState.is_light_theme()
+	city_backing.color = Color("#d9c7ae") if daylight else Color("#1b262c")
+	if daylight:
+		city_grade.colors = PackedColorArray([Color("#f5efe137"), Color("#fbecce14"), Color.TRANSPARENT,
+			Color("#f4dfc45c"), Color("#f4dfc4")])
+	else:
+		city_grade.colors = PackedColorArray([Color("#192a32ed"), Color("#1c2a35bb"), Color("#4934425e"),
+			Color("#263038d4"), Color("#1b262c")])
 	theme_button.glyph = MENU_ICON.Glyph.MOON if daylight else MENU_ICON.Glyph.SUN
 	theme_button.tooltip_text = "Включить тёмную тему" if daylight else "Включить светлую тему"
 	theme_button.accessibility_name = theme_button.tooltip_text

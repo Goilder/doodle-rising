@@ -3,8 +3,8 @@ extends RefCounted
 const CLASSIC := "courier"
 const CATALOG := {
 	CLASSIC: {
-		"name": "Курьер", "description": "Уютный шарф и мятная куртка.", "price": 0,
-		"scarf": Color("#e6a18b"), "coat": Color("#a1c8b3"), "boots": Color("#747a9c"), "face": Color("#fff1da"),
+		"name": "Курьер", "description": "Тёмная фуражка, хвойный мундир и терракотовый шарф.", "price": 0,
+		"scarf": Color("#bd5638"), "coat": Color("#4d6c57"), "boots": Color("#e4b374"), "face": Color("#f5d399"),
 	},
 	"moon": {
 		"name": "Луна", "description": "Сиреневый шарф и полумесяц для ночных рейсов.", "price": 18,

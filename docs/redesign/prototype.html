@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Doodle Rising — Почтовый альбом</title>
+  <link rel="stylesheet" href="prototype.css">
+  <script src="prototype.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></symbol>
+    <symbol id="i-go" viewBox="0 0 24 24"><path d="m21 3-7 18-3.5-7.5L3 10l18-7Zm0 0L10.5 13.5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3c-.8 2-2.2 3-4 3S8.8 6 8 4Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m10 3-.8 2.4-2 .9-2.3-.9-2 3.5 1.8 1.6v3l-1.8 1.6 2 3.5 2.3-.9 2 .9.8 2.4h4l.8-2.4 2-.9 2.3.9 2-3.5-1.8-1.6v-3l1.8-1.6-2-3.5-2.3.9-2-.9L14 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="i-portal" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="10"/><ellipse cx="12" cy="12" rx="4" ry="6"/></symbol>
+    <symbol id="i-stamp" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2" stroke-dasharray="2 2"/><path d="m9 13 2 2 4-5"/></symbol>
+  </svg>
+
+  <main class="board">
+    <header class="board-head">
+      <a class="wordmark" href="prototype.html">Doodle Rising</a>
+      <span>Концепт интерфейса</span>
+    </header>
+
+    <div class="layout">
+      <aside class="screens" aria-label="Экраны макета">
+        <h1>Почтовый<br>альбом</h1>
+        <p>Выберите экран или пройдите маршрут внутри макета.</p>
+        <nav class="screen-nav" aria-label="Быстрый переход">
+          <button data-nav="home" aria-current="page">Главная</button><button data-nav="map">Карта</button>
+          <button data-nav="flight">Полёт</button><button data-nav="result">Итоги</button>
+          <button data-nav="closet">Облики</button><button data-nav="settings">Настройки</button><button data-nav="help">Как играть</button>
+        </nav>
+      </aside>
+
+      <div class="preview" id="preview" data-theme="light" aria-label="Макет игры">
+        <section class="screen home" data-screen="home" aria-labelledby="home-title">
+          <button class="icon-button glass switch-theme" data-act="theme" aria-label="Включить тёмную тему" type="button"><svg><use href="#i-moon"/></svg></button>
+          <header class="home-title"><h2 id="home-title">Doodle<br>Rising</h2><p>Рекорд<span id="home-record">2 539</span></p></header>
+          <div class="home-actions">
+            <button type="button" class="primary play" data-act="fly"><svg><use href="#i-go"/></svg>В полёт</button>
+            <nav class="home-links" aria-label="Меню игры">
+              <button data-nav="map"><svg><use href="#i-map"/></svg>Карта</button>
+              <button data-nav="closet"><svg><use href="#i-shirt"/></svg>Облики</button>
+              <button data-nav="settings"><svg><use href="#i-settings"/></svg>Настройки</button>
+            </nav>
+          </div>
+        </section>
+
+        <section class="screen paper" data-screen="map" aria-labelledby="map-title" hidden>
+          <div class="topbar"><button class="icon-button back" data-nav="home" aria-label="На главную"><svg><use href="#i-back"/></svg></button><span>Почтовая служба</span></div>
+          <h2 id="map-title">Карта районов</h2>
+          <div class="postcard" data-world="city">
+            <p class="postmark" id="world-status">Открыт</p><p class="postcard-name" id="world-name">Бумажный город</p>
+          </div>
+          <div class="world-picker" aria-label="Выбрать район"></div>
+          <div class="route-card">
+            <span class="round-symbol"><svg><use href="#i-mail"/></svg></span>
+            <div><h3 id="contract-name">Экспресс</h3><p id="contract-copy">Доставьте письмо за 12 секунд.</p><p class="reward" id="contract-reward">Приливный пляж и облик «Бриз»</p></div>
+          </div>
+          <button type="button" class="primary fill bottom-action" data-act="contract">Принять контракт</button>
+        </section>
+
+        <section class="screen flight" data-screen="flight" aria-labelledby="flight-title" hidden>
+          <div class="flight-scene" id="flight-scene" data-area="city" data-step="pickup">
+            <div class="flight-backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <header class="flight-hud">
+              <div><span>Высота</span><strong id="height">680</strong></div>
+              <div class="boost"><span>Взлёт</span><span class="charge" aria-hidden="true">● ● ● ○ ○</span><span class="sr-only">3 из 5 зарядов</span></div>
+              <button class="icon-button" data-act="pause" aria-label="Пауза"><svg><use href="#i-pause"/></svg></button>
+            </header>
+            <h2 id="flight-title" class="flight-label">Подберите письмо</h2>
+            <div class="ledges" aria-hidden="true">
+              <i style="--x:12%;--y:77%;--w:24%"></i><i style="--x:77%;--y:66%;--w:23%"></i>
+              <i style="--x:42%;--y:57%;--w:19%" class="spring">↑</i><i style="--x:0%;--y:45%;--w:19%"></i>
+              <i style="--x:71%;--y:39%;--w:24%" class="moving">‹ ›</i><i style="--x:25%;--y:31%;--w:20%"></i>
+              <i style="--x:12%;--y:89%;--w:22%" class="breakable">⌁</i><i style="--x:57%;--y:85%;--w:27%"></i>
+              <i style="--x:76%;--y:23%;--w:19%"></i>
+              <i class="mail-ledge" style="--x:56%;--y:48%;--w:15%"></i><i class="mail-ledge" style="--x:21%;--y:53%;--w:16%"></i>
+              <i class="mail-ledge" style="--x:8%;--y:64%;--w:16%"></i>
+            </div>
+            <div class="mini-courier" aria-label="Курьер"><i class="ear"></i><i class="cap"></i><i class="face"></i><i class="jacket"></i><i class="scarf"></i><svg><use href="#i-mail"/></svg></div>
+            <button class="flight-target pickup-button" type="button" data-act="pickup"><svg><use href="#i-mail"/></svg><span>Письмо</span></button>
+            <button class="flight-target local-button" type="button" data-act="deliver" hidden><svg><use href="#i-mail"/></svg><span>Ближний ящик</span></button>
+            <button class="flight-target portal-button" type="button" data-act="portal" hidden><svg><use href="#i-portal"/></svg><span>Дальний адрес</span></button>
+          </div>
+          <div class="pause-panel" id="pause-panel" hidden>
+            <div><h3>Пауза</h3><button class="primary fill" data-act="resume">Продолжить</button><button class="secondary fill" data-act="fly">Начать заново</button><button class="text-button" data-nav="home">В меню</button></div>
+          </div>
+        </section>
+
+        <section class="screen paper result" data-screen="result" aria-labelledby="result-title" hidden>
+          <div class="topbar"><button class="icon-button back" data-nav="home" aria-label="На главную"><svg><use href="#i-back"/></svg></button><span>Итоги полёта</span></div>
+          <span class="delivery-seal"><svg><use href="#i-mail"/></svg></span>
+          <h2 id="result-title">Письмо доставлено</h2><p id="result-context">Через портал · Приливный пляж</p>
+          <div class="flight-stats"><div><strong id="result-height">1 280</strong><span>Высота</span></div><div><strong>1</strong><span>Доставка</span></div><div><strong id="result-stamps">+2</strong><span>Марки</span></div></div>
+          <div class="route-card result-reward"><span class="round-symbol"><svg><use href="#i-stamp"/></svg></span><div><h3 id="result-reward-title">Следующее открытие</h3><p id="result-reward-copy">Выполните «Экспресс», чтобы получить облик «Бриз».</p></div></div>
+          <div class="result-actions"><button class="primary fill" data-act="fly">Ещё полёт</button><button class="secondary fill" data-nav="map">К карте</button></div>
+        </section>
+
+        <section class="screen paper closet" data-screen="closet" aria-labelledby="closet-title" hidden>
+          <div class="topbar"><button class="icon-button back" data-nav="home" aria-label="На главную"><svg><use href="#i-back"/></svg></button><span id="wallet">18 марок</span></div>
+          <h2 id="closet-title">Облики</h2>
+          <div class="skin-portrait" id="skin-portrait" data-skin="courier" aria-hidden="true"></div>
+          <div class="carousel"><button class="icon-button" data-act="prev-skin" aria-label="Предыдущий облик"><svg><use href="#i-back"/></svg></button><div><span id="skin-index">1 / 3</span><h3 id="skin-name">Курьер</h3></div><button class="icon-button" data-act="next-skin" aria-label="Следующий облик"><svg><use href="#i-next"/></svg></button></div>
+          <p class="skin-source" id="skin-source">Стартовый облик</p>
+          <button class="primary fill bottom-action" data-act="skin" id="skin-action" disabled>Надет</button>
+        </section>
+
+        <section class="screen paper settings" data-screen="settings" aria-labelledby="settings-title" hidden>
+          <div class="topbar"><button class="icon-button back" data-nav="home" aria-label="На главную"><svg><use href="#i-back"/></svg></button><span>Почтовая служба</span></div>
+          <h2 id="settings-title">Настройки</h2>
+          <div class="setting-list">
+            <div class="setting-row"><span>Оформление</span><button class="secondary" data-act="theme" id="theme-text">Светлое</button></div>
+            <label class="setting-row"><span>Управление</span><select><option>Свайп</option><option>Наклон</option><option>Клавиши</option></select></label>
+            <label class="setting-row"><span>Качество</span><select id="quality"><option value="low">Низкое</option><option value="medium" selected>Среднее</option><option value="high">Высокое</option></select></label>
+            <label class="setting-row"><span>Музыка</span><input type="range" min="0" max="100" value="70"></label>
+            <label class="setting-row"><span>Эффекты</span><input type="range" min="0" max="100" value="85"></label>
+            <label class="setting-row"><span>Киносвет</span><input type="checkbox" id="lighting"></label>
+            <label class="setting-row"><span>Меньше движения</span><input type="checkbox" id="reduced"></label>
+          </div>
+          <button class="secondary fill bottom-action" data-nav="help">Как играть</button>
+          <button class="text-button fill" data-nav="privacy">Конфиденциальность</button>
+        </section>
+
+        <section class="screen paper help" data-screen="help" aria-labelledby="help-title" hidden>
+          <div class="topbar"><button class="icon-button back" data-nav="settings" aria-label="К настройкам"><svg><use href="#i-back"/></svg></button><span>Справка</span></div>
+          <h2 id="help-title">Как играть</h2>
+          <div class="lesson-list">
+            <div class="route-card"><span class="round-symbol"><svg><use href="#i-go"/></svg></span><div><h3>Прыгайте с крыши на крышу</h3><p>Тяните палец в сторону или нажимайте ← и →. Прыжок происходит сам.</p></div></div>
+            <div class="route-card"><span class="round-symbol"><svg><use href="#i-mail"/></svg></span><div><h3>Отбивайтесь письмами</h3><p>Тап по врагу выбирает цель. Пробел или тап по пустому полю используют автонаведение.</p></div></div>
+            <div class="route-card"><span class="round-symbol"><svg><use href="#i-portal"/></svg></span><div><h3>Выбирайте адрес</h3><p>Подобранное письмо открывает ступени. Следуйте к ящику или перенесите письмо через портал.</p></div></div>
+          </div>
+          <button class="primary fill bottom-action" data-act="fly">Попробовать доставку</button>
+        </section>
+
+        <section class="screen paper" data-screen="privacy" aria-labelledby="privacy-title" hidden>
+          <div class="topbar"><button class="icon-button back" data-nav="settings" aria-label="К настройкам"><svg><use href="#i-back"/></svg></button><span>Настройки</span></div>
+          <h2 id="privacy-title">Конфиденциальность</h2>
+          <div class="lesson-list"><div class="route-card"><div><h3>Локальный прогресс</h3><p>Рекорд, облики и настройки хранятся на вашем устройстве.</p></div></div><div class="route-card"><div><h3>Управление наклоном</h3><p>Акселерометр используется во время полёта, когда выбран наклон.</p></div></div></div>
+        </section>
+      </div>
+
+      <aside class="design-note" aria-labelledby="note-title">
+        <h2 id="note-title">Главная</h2>
+        <p id="note-copy">Название и рекорд читаются на спокойном небе. Курьер остаётся центром сцены, переходы доступны большим пальцем.</p>
+        <div class="palette" aria-label="Цвета концепта"><span class="cream"></span><span class="pine"></span><span class="terracotta"></span><span class="honey"></span></div>
+        <a href="PLAN.md">План переработки <span aria-hidden="true">↗</span></a>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
