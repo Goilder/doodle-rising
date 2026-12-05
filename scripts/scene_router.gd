@@ -7,6 +7,7 @@ const SETTINGS := "res://scenes/settings.tscn"
 const SHOP := "res://scenes/shop.tscn"
 const CONTRACTS := "res://scenes/contracts.tscn"
 const HELP := "res://scenes/flight_help.tscn"
+const RHYTHM := "res://scenes/postal_rhythm.tscn"
 
 var cover := ColorRect.new()
 var transitioning := false

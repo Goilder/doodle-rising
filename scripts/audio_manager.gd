@@ -16,6 +16,7 @@ enum Cue { SPRING, THROW, DELIVERY, LIFT, STAMP, RECOVERY }
 var music_player := AudioStreamPlayer.new()
 var effects: Array[AudioStreamPlayer] = []
 var next_player := 0
+var background_paused := false
 
 
 func _ready() -> void:
@@ -48,10 +49,19 @@ func _input(event: InputEvent) -> void:
 
 
 func _start_music() -> void:
+	if background_paused or music_player.stream != null:
+		return
 	var track := EVENING_ROUTE.duplicate() as AudioStreamWAV
 	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	track.loop_end = roundi(track.get_length() * track.mix_rate)
 	play_music(track)
+
+
+func set_background_paused(paused: bool) -> void:
+	background_paused = paused
+	music_player.stream_paused = paused
+	if not paused and not is_processing_input() and DisplayServer.get_name() != "headless":
+		_start_music()
 
 
 func cue(effect: Cue) -> void:

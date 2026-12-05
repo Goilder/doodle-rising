@@ -42,6 +42,9 @@ func _ready() -> void:
 	actions.add_theme_constant_override("separation", 15)
 	_centered(actions, 201.0, 201.0, 344.0)
 	actions.add_child(_icon(MENU_ICON.Glyph.PLAY, "Играть", _start_free_flight, Vector2(344, 98), true))
+	var rhythm := FlightUI.button("Почтовый ритм", SceneRouter.go.bind(SceneRouter.RHYTHM), false, 62)
+	rhythm.name = "PostalRhythm"
+	actions.add_child(rhythm)
 	var shortcuts := HBoxContainer.new()
 	shortcuts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shortcuts.add_theme_constant_override("separation", 20)
