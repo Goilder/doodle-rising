@@ -13,6 +13,7 @@ const ThrownLetter := preload("res://scripts/thrown_letter.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
 const World := preload("res://scripts/world_style.gd")
 const PaperMail := preload("res://scripts/paper_mail.gd")
+const FlightWeather := preload("res://scripts/flight_weather.gd")
 const DORMANT_ROOFS_PER_KIND := 6
 const FIRST_FLIGHT_SAFE_ROWS := 10
 const FIRST_FLIGHT_GRACE := 40.0
@@ -41,6 +42,7 @@ enum RouteItem { NONE, LETTER, MAILBOX, CHARGE, PORTAL, MAIL_PORTAL, LOCAL_BOOST
 @onready var fx = $FlightFx
 @onready var hud = $Hud
 @onready var mail: PaperMail = $World/Mail
+@onready var weather: FlightWeather = $Atmosphere/Weather
 
 var random := RandomNumberGenerator.new()
 var roofs: Array[RoofPlatform] = []
@@ -100,6 +102,8 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	GameState.start_run()
 	visited_worlds.append(GameState.biome_index)
+	weather.enter_world(GameState.biome_index)
+	weather.notice.connect(hud.show_weather_notice)
 	random.randomize()
 	first_flight = GameState.flight_contract.kind == Contract.Kind.FIRST_LETTER
 	intro_enemy_pending = GameState.biome_index == World.Place.CITY
@@ -159,9 +163,13 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		return
 	elapsed += delta
+	if weather.advance(delta, not _first_flight_protected()):
+		var chance := weather.slick_chance()
+		for roof in roofs:
+			roof.set_slippery(roof.slick_roll < chance)
 	for roof in roofs.duplicate():
 		roof.advance(delta)
-	player.step(delta)
+	player.step(delta, weather.gust, weather.gravity_scale)
 	if player.wrapped_this_step:
 		fx.clear_trail()
 	for enemy in enemies:
@@ -229,10 +237,11 @@ func _next_gap() -> int:
 		rhythm = posmod(rhythm + random.randi_range(1, 2), 3)
 	same_gap_count = same_gap_count + 1 if rhythm == gap_rhythm else 1
 	gap_rhythm = rhythm
+	var gap_limit := 166 if float(weather.profile["gravity"]) > 1.0 else 172
 	match rhythm:
 		0: previous_gap = random.randi_range(maxi(101, gap_range.x - 11), gap_range.x + 7)
 		1: previous_gap = random.randi_range(gap_range.x + 10, gap_range.y - 5)
-		2: previous_gap = random.randi_range(gap_range.y - 1, mini(172, gap_range.y + 16))
+		2: previous_gap = random.randi_range(gap_range.y - 1, mini(gap_limit, gap_range.y + 16))
 	return previous_gap
 
 
@@ -267,16 +276,24 @@ func _route_target_x(max_step: float, learning: bool, can_wrap: bool) -> float:
 
 
 func _main_jump_reach() -> float:
+	return minf(310.0, _jump_reach(previous_gap))
+
+
+func _jump_reach(gap: float) -> float:
 	var speed := -Courier.JUMP_VELOCITY
-	var height_term := maxf(0.0, speed * speed - 2.0 * Courier.GRAVITY * previous_gap)
-	var available_time := (speed + sqrt(height_term)) / Courier.GRAVITY - 0.055
-	var acceleration_loss := Courier.RUN_SPEED * Courier.RUN_SPEED / (2.0 * Courier.ACCEL)
-	return minf(310.0, available_time * Courier.RUN_SPEED - acceleration_loss)
+	var gravity := Courier.GRAVITY * maxf(1.0, float(weather.profile["gravity"]))
+	var run_speed := Courier.RUN_SPEED - float(weather.profile["wind"])
+	var height_term := maxf(0.0, speed * speed - 2.0 * gravity * gap)
+	var available_time := (speed + sqrt(height_term)) / gravity - 0.055
+	var acceleration_loss := run_speed * run_speed / (2.0 * Courier.ACCEL)
+	return available_time * run_speed - acceleration_loss
 
 
 func _branch_position(main: RoofPlatform, preferred: float, span: float) -> Vector2:
-	var left := maxf(-ROUTE_EDGE, main.home_x - BRANCH_REACH)
-	var right := minf(ROUTE_EDGE, main.home_x + BRANCH_REACH)
+	var motion := main.motion_span if main.kind == RoofPlatform.Kind.MOVING else 0.0
+	var reach := minf(BRANCH_REACH, _jump_reach(61.0) - motion)
+	var left := maxf(-ROUTE_EDGE, main.home_x - reach)
+	var right := minf(ROUTE_EDGE, main.home_x + reach)
 	var best := Vector2.INF
 	var best_cost := INF
 	for index in 23:
@@ -334,6 +351,8 @@ func _spawn_row() -> void:
 	if recent_route_x.size() > 4:
 		recent_route_x.pop_back()
 	var roof := _add_roof(kind, Vector2(route_x, roof_y), span)
+	if kind == RoofPlatform.Kind.NORMAL and not stable_row:
+		_set_roof_surface(roof)
 	route_drift = roof.motion_span if kind == RoofPlatform.Kind.MOVING else 0.0
 	if row == 0 and first_flight:
 		safe_roof = roof
@@ -369,6 +388,8 @@ func _spawn_row() -> void:
 		var branch := _branch_position(roof, preferred, span_side)
 		if branch != Vector2.INF:
 			shortcut = _add_roof(alternate_kind, branch, span_side, true)
+			if alternate_kind == RoofPlatform.Kind.NORMAL and not first_enemy_row:
+				_set_roof_surface(shortcut)
 
 	var map_height := map_floor_y - roof_y
 	if first_enemy_row and shortcut != null:
@@ -442,15 +463,16 @@ func _spawn_item_branch(item: RouteItem, at: Vector2, span: float, guided: bool)
 
 
 func _roll_roof() -> RoofPlatform.Kind:
+	var weights := weather.roof_weights()
 	var roll := random.randf()
 	var break_height_reached := not first_flight or map_floor_y - roof_y >= FIRST_FLIGHT_BREAK_HEIGHT
 	var can_break := not previous_fork_was_breakable and break_height_reached
-	previous_fork_was_breakable = roll >= 0.74 and roll < 0.86 and can_break
-	if roll >= 0.86 and _boost_routes_ready():
+	previous_fork_was_breakable = roll >= weights.z and roll < weights.z + weights.y and can_break
+	if roll < weights.z and _boost_routes_ready():
 		return RoofPlatform.Kind.SPRING
 	if previous_fork_was_breakable:
 		return RoofPlatform.Kind.BREAKABLE
-	if roll >= 0.57 and roll < 0.74:
+	if roll >= weights.z + weights.y and roll < weights.z + weights.y + weights.x:
 		return RoofPlatform.Kind.MOVING
 	return RoofPlatform.Kind.NORMAL
 
@@ -495,6 +517,12 @@ func _add_roof(kind: RoofPlatform.Kind, at: Vector2, width_ratio: float = 1.0, s
 	roof.place(at, motion_multiplier, phase, width_ratio, side_route)
 	roofs.append(roof)
 	return roof
+
+
+func _set_roof_surface(roof: RoofPlatform) -> void:
+	if weather.roof_weights().w > 0.0:
+		roof.slick_roll = weather.random.randf()
+		roof.set_slippery(roof.slick_roll < weather.slick_chance())
 
 
 func _refresh_mail_steps() -> void:
@@ -569,11 +597,13 @@ func _on_portal_entered(portal: ThemePortal) -> void:
 	if not visited_worlds.has(destination):
 		visited_worlds.append(destination)
 	GameState.change_biome(destination)
+	weather.enter_world(destination)
 	first_flight = false
 	safe_roof = null
 	GameState.award(250)
 	player.position.x = 0.0
 	player.velocity.x = 0.0
+	player.slip_time = 0.0
 	player.launch()
 	player.art.play(PaperArt.Gesture.PORTAL)
 	map_floor_y = player.position.y + Courier.FEET + 6.0

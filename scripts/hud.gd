@@ -17,6 +17,7 @@ var pause_button: Button
 var biome_label: Label
 var biome_banner: Control
 var biome_tween: Tween
+var weather_notice := false
 var mail_banner: PanelContainer
 var mail_label: Label
 var mail_tween: Tween
@@ -284,17 +285,28 @@ func show_mail_status(message: String, transient: bool) -> void:
 
 
 func show_biome() -> void:
+	weather_notice = false
 	show_location_notice(GameState.current_biome)
 
 
-func show_location_notice(message: String) -> void:
+func show_weather_notice(message: String) -> void:
+	show_location_notice(message, true)
+
+
+func show_location_notice(message: String, is_weather := false) -> void:
+	if weather_notice and not is_weather:
+		return
+	weather_notice = is_weather
 	if biome_tween != null:
 		biome_tween.kill()
 	biome_label.text = message
 	biome_banner.show()
 	biome_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	biome_tween.tween_interval(2.8)
-	biome_tween.tween_callback(biome_banner.hide)
+	biome_tween.tween_callback(func() -> void:
+		weather_notice = false
+		biome_banner.hide()
+	)
 
 
 func show_pause(paused: bool) -> void:

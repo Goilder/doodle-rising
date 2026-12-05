@@ -31,6 +31,8 @@ var active := false
 var mail_route := -1
 var unfolded := 0.0
 var wants_open := false
+var slick_roll := 1.0
+var slippery := false
 
 
 func _ready() -> void:
@@ -58,6 +60,8 @@ func place(at: Vector2, speed: float, start_phase: float, span: float = 1.0, alt
 	mail_route = -1
 	unfolded = 0.0
 	wants_open = false
+	slick_roll = 1.0
+	slippery = false
 	active = true
 	collision_layer = 1
 	show()
@@ -80,6 +84,12 @@ func set_mail_step(route: int, open: bool) -> void:
 func set_mail_open(open: bool) -> void:
 	wants_open = open
 	collision_layer = 1 if active and open and unfolded >= 0.9 else 0
+
+
+func set_slippery(enabled: bool) -> void:
+	if slippery != enabled:
+		slippery = enabled
+		queue_redraw()
 
 
 func advance(delta: float) -> void:
@@ -141,6 +151,8 @@ func _draw() -> void:
 		return
 	if active:
 		surface = surface.lightened(0.10)
+	if slippery:
+		surface = surface.lerp(Color("#9edbee"), 0.54)
 	var cinematic := bool(GameState.settings["cinematic_light"])
 	var key: Color = style["light"]
 	if cinematic:
@@ -176,7 +188,9 @@ func _draw() -> void:
 	var detail := side.darkened(0.13)
 	match kind:
 		Kind.NORMAL:
-			if side_route:
+			if slippery:
+				_draw_slick(half, Color("#f4fffe"), trim.darkened(0.24))
+			elif side_route:
 				draw_circle(Vector2.ZERO, 3.3, Color("#fff1cc"), true, -1.0, true)
 		Kind.MOVING:
 			_draw_chevrons(half, detail)
@@ -233,6 +247,15 @@ func _draw_fold(pigment: Color) -> void:
 	var crease := PackedVector2Array([Vector2(-16, -9), Vector2(-8, -3), Vector2(-12, 1),
 		Vector2(4, 3), Vector2(14, 9)])
 	draw_polyline(crease, pigment, 1.65 if break_time < 0.0 else 2.8, true)
+	draw_line(Vector2(-12, 1), Vector2(-22, 7), Color(pigment, 0.76), 1.45, true)
+
+
+func _draw_slick(half: float, glint: Color, edge: Color) -> void:
+	for index in 3:
+		var start := Vector2(half * (index - 1) * 0.38, 4)
+		var finish := start + Vector2(7, -9)
+		draw_line(start + Vector2(0, 1.5), finish + Vector2(0, 1.5), Color(edge, 0.76), 2.4, true)
+		draw_line(start, finish, glint, 2.0, true)
 
 
 func _draw_trampoline(half: float, depth: float, surface: Color) -> void:

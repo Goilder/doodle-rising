@@ -13,6 +13,8 @@ const MAX_FALL_SPEED := 1500.0
 const RUN_SPEED := 620.0
 const ACCEL := 4200.0
 const FRICTION := 5200.0
+const ICE_FRICTION := 1550.0
+const SLIP_SECONDS := 0.26
 const COYOTE_TIME := 0.10
 const JUMP_BUFFER := 0.12
 const FEET := 24.0
@@ -41,6 +43,7 @@ var queued_bounce := 0.0
 var previous_position := Vector2.ZERO
 var descending := false
 var wrapped_this_step := false
+var slip_time := 0.0
 
 
 func _ready() -> void:
@@ -84,7 +87,7 @@ func horizontal_period() -> float:
 	return get_viewport_rect().size.x + 2.0 * SCREEN_WRAP_MARGIN
 
 
-func step(delta: float) -> void:
+func step(delta: float, wind := 0.0, gravity_scale := 1.0) -> void:
 	previous_position = position
 	touch_elapsed += delta
 	immunity = maxf(0.0, immunity - delta)
@@ -92,11 +95,13 @@ func step(delta: float) -> void:
 	tailwind = maxf(0.0, tailwind - delta)
 	shield = maxf(0.0, shield - delta)
 	shield_grace = maxf(0.0, shield_grace - delta)
+	slip_time = maxf(0.0, slip_time - delta)
 	GameState.boost_active = immunity > 0.0
 	var axis := _steering()
-	var acceleration := FRICTION if is_zero_approx(axis) else ACCEL
+	var braking := ICE_FRICTION if slip_time > 0.0 else FRICTION
+	var acceleration := braking if is_zero_approx(axis) else ACCEL
 	var steering_speed := RUN_SPEED * 1.22 if tailwind > 0.0 else RUN_SPEED
-	velocity.x = move_toward(velocity.x, axis * steering_speed, acceleration * delta)
+	velocity.x = move_toward(velocity.x, axis * steering_speed + wind, acceleration * delta)
 	var launched := false
 	if boost_requested and GameState.charge >= 5:
 		GameState.charge = 0
@@ -121,7 +126,7 @@ func step(delta: float) -> void:
 	coyote = maxf(0.0, coyote - delta)
 	jump_buffer = maxf(0.0, jump_buffer - delta)
 	if not launched:
-		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
+		velocity.y = minf(velocity.y + GRAVITY * gravity_scale * delta, MAX_FALL_SPEED)
 	descending = velocity.y > 0.0
 
 	var fall_speed := maxf(0.0, velocity.y)
@@ -138,6 +143,7 @@ func step(delta: float) -> void:
 			var roof := contact.get_collider() as RoofPlatform
 			if roof != null and contact.get_angle(Vector2.UP) < floor_max_angle:
 				queued_bounce = roof.contact()
+				slip_time = SLIP_SECONDS if roof.slippery else 0.0
 				coyote = COYOTE_TIME
 				jump_buffer = JUMP_BUFFER
 				art.land(fall_speed)
