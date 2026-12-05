@@ -2,8 +2,6 @@ extends ColorRect
 
 const World := preload("res://scripts/world_style.gd")
 const PAPER_SHADER := preload("res://shaders/flight_paper.gdshader")
-const CITY := "res://ui/menu/paper-city-menu.jpg"
-const WORLDS := "res://ui/worlds/"
 
 var paper := ShaderMaterial.new()
 var illustration: Texture2D
@@ -19,8 +17,7 @@ func _ready() -> void:
 
 func set_appearance(index: int, daylight: bool) -> void:
 	if place != index:
-		var path := CITY if index == World.Place.CITY else WORLDS + str(World.WORLDS[index]["id"]) + ".jpg"
-		illustration = load(path) as Texture2D
+		illustration = load(World.illustration_path(index)) as Texture2D
 		place = index
 		paper.set_shader_parameter("illustration", illustration)
 		_fit_illustration()

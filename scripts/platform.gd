@@ -234,6 +234,10 @@ func _draw_world_trim(half: float, tint: Color) -> void:
 			World.Place.GROVE:
 				SOFT.ellipse(self, point + Vector2(-4, -1), Vector2(3, 5), tint)
 				SOFT.ellipse(self, point + Vector2(4, 2), Vector2(4, 2), tint)
+			World.Place.HOLIDAY:
+				draw_arc(point - Vector2(0, 2), 8.0, 0.15, 2.99, 12, tint.darkened(0.24), 1.4, true)
+				draw_circle(point - Vector2(4, 0), 2.1, Color("#bb5b67"), true, -1.0, true)
+				draw_circle(point + Vector2(4, 0), 2.1, Color("#f0c971"), true, -1.0, true)
 
 
 func _draw_chevrons(half: float, pigment: Color) -> void:

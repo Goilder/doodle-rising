@@ -2,6 +2,7 @@ extends Node
 
 const SKINS := preload("res://scripts/courier_skins.gd")
 const World := preload("res://scripts/world_style.gd")
+const Holiday := preload("res://scripts/holiday_season.gd")
 
 func _ready() -> void:
 	var root := FlightUI.layer(self)
@@ -30,6 +31,8 @@ func _ready() -> void:
 	_add_metric(metrics, "Марки", "+%d" % GameState.earned_stamps if GameState.earned_stamps > 0 else "0")
 	_add_contract_result(column)
 	column.add_child(FlightUI.button("Повторить полёт", _restart, true))
+	if Holiday.is_open() and (GameState.selected_world == World.Place.HOLIDAY or GameState.run_holiday_letters > 0):
+		column.add_child(FlightUI.button("К новогоднему событию", SceneRouter.open_holiday.bind(SceneRouter.RESULTS), false, 58))
 	var shortcuts := HBoxContainer.new()
 	shortcuts.add_theme_constant_override("separation", FlightUI.SMALL_GAP)
 	column.add_child(shortcuts)
@@ -52,7 +55,7 @@ func _add_metric(parent: HBoxContainer, title: String, value: String) -> void:
 func _add_contract_result(column: VBoxContainer) -> void:
 	var contract := GameState.flight_contract
 	var title := contract.title()
-	if title.is_empty() and GameState.new_world < 0 and GameState.new_skin.is_empty():
+	if title.is_empty() and GameState.new_world < 0 and GameState.new_skin.is_empty() and GameState.run_holiday_letters == 0:
 		return
 	var frame := FlightUI.panel(column, FlightUI.INSET)
 	var details := VBoxContainer.new()
@@ -65,6 +68,10 @@ func _add_contract_result(column: VBoxContainer) -> void:
 		_add_contract_line(details, "Открыта локация «%s»" % world_name, FlightUI.MINT)
 	if not GameState.new_skin.is_empty():
 		_add_contract_line(details, "Новый облик «%s»" % SKINS.CATALOG[GameState.new_skin]["name"], FlightUI.MINT)
+	if GameState.run_holiday_letters > 0:
+		_add_contract_line(details, "Праздничные письма · %d за полёт" % GameState.run_holiday_letters, FlightUI.PEACH)
+	for id in GameState.run_holiday_rewards:
+		_add_contract_line(details, "Новый облик «%s»" % SKINS.CATALOG[id]["name"], FlightUI.MINT)
 
 
 func _add_contract_line(parent: VBoxContainer, copy: String, tone: StringName) -> void:

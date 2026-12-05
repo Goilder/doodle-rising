@@ -32,6 +32,9 @@ const PROFILES: Array[Dictionary] = [
 	{"name": "Вихрь лепестков", "effect": "Ветер меняет сторону", "tint": Color("#ffbfd8"),
 		"drift": Vector2(23, 36), "wind": 70.0, "gravity": 1.0, "haze": 0.23,
 		"calm": Vector4(0.17, 0.18, 0.18, 0.0), "event": Vector4(0.18, 0.28, 0.21, 0.0)},
+	{"name": "Звёздный снегопад", "effect": "Больше пружин", "tint": Color("#ffebbe"),
+		"drift": Vector2(13, 43), "wind": 0.0, "gravity": 1.0, "haze": 0.16,
+		"calm": Vector4(0.18, 0.13, 0.19, 0.0), "event": Vector4(0.18, 0.15, 0.36, 0.0)},
 ]
 
 var random := RandomNumberGenerator.new()
@@ -193,3 +196,10 @@ func _draw_mote(at: Vector2, radius: float, angle: float, color: Color) -> void:
 			var axis := Vector2.from_angle(angle) * (radius * 1.4)
 			var bloom := axis.orthogonal() * 0.67
 			draw_colored_polygon(PackedVector2Array([at - axis, at - bloom, at + axis * 1.3, at + bloom, at - axis * 0.52 + bloom * 0.7]), color)
+		World.Place.HOLIDAY:
+			if radius < 4.3:
+				draw_circle(at, radius * 0.65, Color("#eef7ff", color.a), true, -1.0, true)
+			else:
+				var ray := Vector2.from_angle(angle) * radius
+				draw_line(at - ray, at + ray, color, 1.5, true)
+				draw_line(at - ray.orthogonal(), at + ray.orthogonal(), color, 1.5, true)

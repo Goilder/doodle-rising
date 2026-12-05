@@ -24,6 +24,16 @@ func _draw() -> void:
 		draw_line(bob + Vector2(-4, 0), bob + Vector2(4, 0), Color("#fff4d5"), 2.0, true)
 		return
 	draw_set_transform(bob)
+	if biome == World.Place.HOLIDAY:
+		var paper := SOFT.rounded([Vector2(-13, -9), Vector2(13, -9), Vector2(13, 12), Vector2(-13, 12)], 4.0)
+		SOFT.fill(self, paper, tint)
+		var ribbon := Color("#ffe4a0")
+		draw_line(Vector2(0, -9), Vector2(0, 11), ribbon, 3.5, true)
+		draw_line(Vector2(-12, -2), Vector2(12, -2), ribbon, 2.8, true)
+		for side in [-1, 1]:
+			draw_arc(Vector2(side * 4, -11), 4, PI, TAU, 9, ribbon, 1.8, true)
+		draw_set_transform(Vector2.ZERO)
+		return
 	match World.WORLDS[biome]["boost"]:
 		World.Boost.TAILWIND:
 			SOFT.fill(self, SOFT.rounded([Vector2(-13, -5), Vector2(14, -9), Vector2(1, 13), Vector2(-2, 1)], 3.0), tint)

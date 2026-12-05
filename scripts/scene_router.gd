@@ -6,12 +6,16 @@ const RESULTS := "res://scenes/game_over.tscn"
 const SETTINGS := "res://scenes/settings.tscn"
 const SHOP := "res://scenes/shop.tscn"
 const CONTRACTS := "res://scenes/contracts.tscn"
+const HOLIDAY := "res://scenes/holiday_event.tscn"
 const HELP := "res://scenes/flight_help.tscn"
 const PRIVACY := "res://scenes/privacy.tscn"
 
 var cover := ColorRect.new()
 var transitioning := false
 var shop_return := MENU
+var holiday_return := MENU
+var routes_return := MENU
+var routes_place := -1
 
 
 func _ready() -> void:
@@ -27,6 +31,19 @@ func open_shop(previous := MENU) -> void:
 	if not transitioning:
 		shop_return = previous
 		go(SHOP)
+
+
+func open_holiday(previous := MENU) -> void:
+	if not transitioning:
+		holiday_return = previous
+		go(HOLIDAY)
+
+
+func open_routes(place := -1, previous := MENU) -> void:
+	if not transitioning:
+		routes_place = place
+		routes_return = previous
+		go(CONTRACTS)
 
 
 func go(scene: String) -> void:

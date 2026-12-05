@@ -3,6 +3,7 @@ extends Node
 const HERO := preload("res://scripts/menu_art.gd")
 const MENU_ICON := preload("res://scripts/menu_icon.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
+const Holiday := preload("res://scripts/holiday_season.gd")
 const CITY_ART := preload("res://ui/menu/paper-city-menu.jpg")
 
 var interface_root: Control
@@ -53,12 +54,23 @@ func _ready() -> void:
 	shortcuts.add_theme_constant_override("separation", 20)
 	actions.add_child(shortcuts)
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.open_shop, Vector2(96, 93)))
-	shortcuts.add_child(_icon(MENU_ICON.Glyph.CONTRACTS, "Почтовые маршруты и локации", SceneRouter.go.bind(SceneRouter.CONTRACTS), Vector2(96, 93)))
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.CONTRACTS, "Альбом районов и испытаний", SceneRouter.open_routes, Vector2(96, 93)))
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(96, 93)))
 	var help := FlightUI.button("Как играть", SceneRouter.go.bind(SceneRouter.HELP), false, 52)
 	help.theme_type_variation = &"CompactButton"
 	help.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	actions.add_child(help)
+	if Holiday.is_open():
+		var footer := HBoxContainer.new()
+		footer.alignment = BoxContainer.ALIGNMENT_CENTER
+		footer.add_theme_constant_override("separation", 8)
+		actions.add_child(footer)
+		var invite := FlightUI.button("Новогодняя почта", SceneRouter.open_holiday, true, 52)
+		invite.name = "HolidayButton"
+		invite.add_theme_font_size_override("font_size", FlightUI.TEXT_SIZES[FlightUI.Text.CAPTION])
+		footer.add_child(invite)
+		footer.add_child(help)
+	else:
+		actions.add_child(help)
 
 	GameState.appearance_changed.connect(_refresh_theme)
 	_refresh_theme()

@@ -13,6 +13,7 @@ const ThrownLetter := preload("res://scripts/thrown_letter.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
 const World := preload("res://scripts/world_style.gd")
 const PaperMail := preload("res://scripts/paper_mail.gd")
+const Skins := preload("res://scripts/courier_skins.gd")
 const FlightWeather := preload("res://scripts/flight_weather.gd")
 const DORMANT_ROOFS_PER_KIND := 6
 const FIRST_FLIGHT_SAFE_ROWS := 10
@@ -129,6 +130,9 @@ func _ready() -> void:
 	mail.delivered.connect(func(at: Vector2) -> void:
 		fx.burst(at, Color("#f7d795"), 1.4)
 		AudioManager.cue(AudioManager.Cue.DELIVERY)
+	)
+	mail.holiday_skin_earned.connect(func(id: String) -> void:
+		hud.show_location_notice("Новый облик · %s" % Skins.CATALOG[id]["name"])
 	)
 	_ensure_roofs()
 	_update_death_zone()
@@ -443,6 +447,8 @@ func _spawn_item_branch(item: RouteItem, at: Vector2, span: float, guided: bool)
 	match item:
 		RouteItem.LETTER:
 			var distance := 3 if guided else random.randi_range(3, 5)
+			if GameState.biome_index == World.Place.HOLIDAY:
+				distance = random.randi_range(3, 4)
 			var opposite := -1.0 if at.x >= 0.0 else 1.0
 			mail.place_letter(landing, row, _delivery_x(opposite, guided), distance)
 		RouteItem.MAILBOX:
@@ -526,6 +532,7 @@ func _set_roof_surface(roof: RoofPlatform) -> void:
 
 
 func _refresh_mail_steps() -> void:
+	player.art.holiday_mail = mail.holiday_cargo
 	player.art.carrying_mail = mail.carrying
 	for roof in roofs:
 		if roof.mail_route >= 0:
@@ -547,7 +554,7 @@ func _add_portal(at: Vector2, destination := -1) -> ThemePortal:
 	if destination == -1:
 		var unseen: Array[int] = []
 		var alternatives: Array[int] = []
-		for index in World.WORLDS.size():
+		for index in GameState.run_world_count():
 			if index == GameState.biome_index:
 				continue
 			if not visited_worlds.has(index):
@@ -558,7 +565,7 @@ func _add_portal(at: Vector2, destination := -1) -> ThemePortal:
 		if choices.is_empty():
 			return null
 		destination = choices[random.randi_range(0, choices.size() - 1)]
-	if destination < 0 or destination >= World.WORLDS.size() or destination == GameState.biome_index:
+	if destination < 0 or destination >= GameState.run_world_count() or destination == GameState.biome_index:
 		return null
 	var portal := PORTAL.instantiate() as ThemePortal
 	portal.destination = destination
@@ -573,7 +580,7 @@ func _on_portal_entered(portal: ThemePortal) -> void:
 	if dead or not is_instance_valid(portal) or not portals.has(portal):
 		return
 	var destination: int = portal.destination
-	if destination < 0 or destination >= World.WORLDS.size() or destination == GameState.biome_index:
+	if destination < 0 or destination >= GameState.run_world_count() or destination == GameState.biome_index:
 		return
 	var contract := GameState.flight_contract
 	var on_mail_portal_route := contract.kind == Contract.Kind.PORTAL and not contract.completed
@@ -591,7 +598,7 @@ func _on_portal_entered(portal: ThemePortal) -> void:
 		_reclaim_roof(roof)
 
 	previous_portal_world = GameState.biome_index
-	if visited_worlds.size() == World.WORLDS.size():
+	if visited_worlds.size() == GameState.run_world_count():
 		visited_worlds.clear()
 		visited_worlds.append(previous_portal_world)
 	if not visited_worlds.has(destination):

@@ -1,8 +1,9 @@
 extends RefCounted
 
-enum Place { CITY, GREENHOUSE, COPPER, BEACH, FROST, OBSERVATORY, GROVE }
+enum Place { CITY, GREENHOUSE, COPPER, BEACH, FROST, OBSERVATORY, GROVE, HOLIDAY }
 enum Boost { TAILWIND, LIFT, SHIELD }
 
+const PERMANENT_COUNT := int(Place.HOLIDAY)
 const BOOST_HINTS := ["Боковое ускорение", "Подброс вверх", "Щит на одно столкновение"]
 
 # Shared materials for the scene, gameplay objects and the location picker.
@@ -35,4 +36,14 @@ const WORLDS: Array[Dictionary] = [
 		"gap": Vector2i(104, 149), "surface": Color("#e8afbd"), "edge": Color("#a97793"),
 		"accent": Color("#eaa2a8"), "light": Color("#ffd5ad"), "sky": Vector3(1.19, 0.87, 1.07),
 		"ink": Color("#b783a1"), "boost": Boost.TAILWIND, "pickup": "Танец лепестков"},
+	{"id": "holiday", "name": "Почта Санты", "detail": "Заснеженные крыши, гирлянды и письма с золотыми печатями.",
+		"gap": Vector2i(106, 149), "surface": Color("#d6e8d5"), "edge": Color("#779688"),
+		"accent": Color("#b34e58"), "light": Color("#ffe0a2"), "sky": Vector3(0.94, 1.04, 1.20),
+		"ink": Color("#75839d"), "boost": Boost.LIFT, "pickup": "Подарок Санты"},
 ]
+
+
+static func illustration_path(place: int) -> String:
+	if place == Place.CITY:
+		return "res://ui/menu/paper-city-menu.jpg"
+	return "res://ui/worlds/%s.jpg" % WORLDS[place]["id"]

@@ -9,6 +9,7 @@ const SAVE_PATH := "user://save.cfg"
 const SKINS := preload("res://scripts/courier_skins.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
 const World := preload("res://scripts/world_style.gd")
+const Holiday := preload("res://scripts/holiday_season.gd")
 const THROW_ACTION := &"throw_letter"
 const POINTS_PER_STAMP := 500
 const DEFAULTS := {
@@ -30,6 +31,10 @@ var score := 0
 var max_height := 0.0
 var bonuses := 0
 var delivered_letters := 0
+var holiday_letters := 0
+var run_holiday_letters := 0
+var run_holiday_rewards := PackedStringArray()
+var holiday_world_available := false
 var charge := 0
 var boost_active := false
 var new_record := false
@@ -55,13 +60,14 @@ func _ready() -> void:
 	best_score = maxi(0, int(config.get_value("progress", "best_score", 0)))
 	total_runs = maxi(0, int(config.get_value("progress", "total_runs", 0)))
 	first_delivery_done = bool(config.get_value("progress", "first_delivery_done", false))
+	holiday_letters = maxi(0, int(config.get_value("progress", "holiday_letters", 0)))
 	combat_tip_seen = bool(config.get_value("progress", "combat_tip_seen", false))
 	unlocked_skins = PackedStringArray(config.get_value("progress", "unlocked_skins", unlocked_skins))
 	if not unlocked_skins.has(SKINS.CLASSIC):
 		unlocked_skins.append(SKINS.CLASSIC)
 	var saved_worlds := PackedStringArray(config.get_value("progress", "unlocked_worlds", unlocked_worlds))
-	for world in World.WORLDS:
-		var id: String = world["id"]
+	for index in World.PERMANENT_COUNT:
+		var id: String = World.WORLDS[index]["id"]
 		if saved_worlds.has(id) and not unlocked_worlds.has(id):
 			unlocked_worlds.append(id)
 	var saved_skin := str(config.get_value("progress", "equipped_skin", SKINS.CLASSIC))
@@ -121,8 +127,10 @@ func toggle_cinematic_light() -> void:
 
 
 func start_run() -> void:
+	holiday_world_available = Holiday.is_open()
 	var kind := selected_contract if can_start_contract(selected_contract) else Contract.Kind.NONE
-	var start := selected_world if is_world_unlocked(selected_world) else int(World.Place.CITY)
+	var seasonal_start := selected_world == World.Place.HOLIDAY and holiday_world_available
+	var start := selected_world if seasonal_start or is_world_unlocked(selected_world) else int(World.Place.CITY)
 	if kind == Contract.Kind.NONE and start == World.Place.CITY and not first_delivery_done:
 		kind = Contract.Kind.FIRST_LETTER
 	if kind != Contract.Kind.NONE:
@@ -137,6 +145,8 @@ func start_run() -> void:
 	max_height = 0.0
 	bonuses = 0
 	delivered_letters = 0
+	run_holiday_letters = 0
+	run_holiday_rewards.clear()
 	earned_stamps = 0
 	charge = 0
 	boost_active = false
@@ -145,15 +155,19 @@ func start_run() -> void:
 
 
 func change_biome(index: int) -> void:
-	if index < 0 or index >= World.WORLDS.size():
+	if index < 0 or index >= run_world_count():
 		return
 	biome_index = index
 	current_biome = World.WORLDS[biome_index]["name"]
 	biome_changed.emit()
 
 
+func run_world_count() -> int:
+	return World.WORLDS.size() if holiday_world_available else World.PERMANENT_COUNT
+
+
 func is_world_unlocked(index: int) -> bool:
-	return index >= 0 and index < World.WORLDS.size() and unlocked_worlds.has(World.WORLDS[index]["id"])
+	return index >= 0 and index < World.PERMANENT_COUNT and unlocked_worlds.has(World.WORLDS[index]["id"])
 
 
 func can_start_contract(kind: Contract.Kind) -> bool:
@@ -176,6 +190,21 @@ func claim_contract_reward() -> void:
 		changed = true
 	if changed:
 		save_progress()
+
+
+func record_holiday_delivery() -> String:
+	if not holiday_world_available or not run_active:
+		return ""
+	holiday_letters += 1
+	run_holiday_letters += 1
+	var reward := ""
+	for skin: String in Holiday.REWARDS:
+		if holiday_letters >= Holiday.REWARDS[skin] and not unlocked_skins.has(skin):
+			unlocked_skins.append(skin)
+			run_holiday_rewards.append(skin)
+			reward = skin
+	save_progress()
+	return reward
 
 
 func update_height(height: float) -> void:
@@ -235,6 +264,7 @@ func save_progress() -> Error:
 	config.set_value("progress", "best_score", best_score)
 	config.set_value("progress", "total_runs", total_runs)
 	config.set_value("progress", "first_delivery_done", first_delivery_done)
+	config.set_value("progress", "holiday_letters", holiday_letters)
 	config.set_value("progress", "combat_tip_seen", combat_tip_seen)
 	config.set_value("progress", "unlocked_skins", unlocked_skins)
 	config.set_value("progress", "unlocked_worlds", unlocked_worlds)

@@ -6,6 +6,7 @@ const INK := Color("#354758")
 
 var is_box := false
 var biome := 0
+var festive := false
 var accepting := false:
 	set(value):
 		accepting = value
@@ -43,6 +44,9 @@ func _draw_letter() -> void:
 	var palette: Dictionary = World.WORLDS[biome]
 	var paper: Color = palette["light"]
 	var seal: Color = palette["accent"]
+	if festive:
+		paper = Color("#fff0c2")
+		seal = Color("#bc4054")
 	draw_circle(center, 26.0, Color(paper, 0.20), true, -1.0, true)
 	var shadow := Rect2(center + Vector2(-14, -8), Vector2(28, 20))
 	_card(shadow, seal.darkened(0.23), 5.0)
@@ -50,12 +54,20 @@ func _draw_letter() -> void:
 	var flap := PackedVector2Array([center + Vector2(-10, -6), center + Vector2(0, 2), center + Vector2(10, -6)])
 	draw_polyline(flap, seal.darkened(0.20), 1.6, true)
 	draw_circle(center + Vector2(0, 2), 3.3, seal.darkened(0.20), true, -1.0, true)
+	if festive:
+		draw_circle(center + Vector2(0, 2), 5.3, seal, true, -1.0, true)
+		_spark(center + Vector2(0, 2), 3.1, Color("#ffe4a0"))
+		_spark(center + Vector2(-20, -14), 3.4, paper)
+		_spark(center + Vector2(19, 9), 2.8, paper)
 
 
 func _draw_box() -> void:
 	var palette: Dictionary = World.WORLDS[biome]
 	var accent: Color = palette["accent"]
 	var light: Color = palette["light"]
+	if festive:
+		accent = Color("#b54a55")
+		light = Color("#ffde97")
 	var shell := accent.darkened(0.25) if accepting else accent.lerp(INK, 0.48)
 	if accepting:
 		draw_circle(Vector2.ZERO, 29.0, Color(light, 0.25), true, -1.0, true)
@@ -65,7 +77,18 @@ func _draw_box() -> void:
 	_card(Rect2(Vector2(-6, 3), Vector2(12, 8)), light, 2.0)
 	draw_line(Vector2(-3, 5), Vector2(0, 8), shell, 1.1, true)
 	draw_line(Vector2(0, 8), Vector2(3, 5), shell, 1.1, true)
-	_draw_world_roof(light)
+	if festive:
+		_card(Rect2(-18, -24, 36, 8), Color("#e9f4f2"), 4.0)
+		_spark(Vector2(0, 7), 5.5, light)
+		draw_line(Vector2(-12, -14), Vector2(-12, 14), light, 1.6, true)
+		draw_line(Vector2(12, -14), Vector2(12, 14), light, 1.6, true)
+	else:
+		_draw_world_roof(light)
+
+
+func _spark(at: Vector2, radius: float, color: Color) -> void:
+	draw_line(at - Vector2(radius, 0), at + Vector2(radius, 0), color, 1.3, true)
+	draw_line(at - Vector2(0, radius), at + Vector2(0, radius), color, 1.3, true)
 
 
 func _draw_world_roof(tint: Color) -> void:

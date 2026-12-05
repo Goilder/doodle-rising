@@ -228,6 +228,12 @@ func _draw_world_silhouette(edge: Color, body: Color) -> void:
 			for index in 5:
 				var petal := Vector2.from_angle(index * TAU / 5.0 - PI * 0.5) * 22.0
 				SOFT.ellipse(self, petal, Vector2(14, 11), body.lightened(0.25))
+		World.Place.HOLIDAY:
+			for side in [-1, 1]:
+				var ear := Vector2(side * 21, -17)
+				draw_line(ear, ear + Vector2(side * 7, -11), Color("#e8bf82"), 3.1, true)
+				draw_line(ear + Vector2(side * 4, -6), ear + Vector2(side * 13, -8), Color("#e8bf82"), 2.7, true)
+				draw_circle(Vector2(side * 23, 8), 3.5, Color("#c35d62"), true, -1.0, true)
 
 
 func _draw_wisp(top: Color, fold: Color) -> void:

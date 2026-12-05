@@ -53,6 +53,8 @@ func _refresh_destination() -> void:
 
 
 func _place_caption() -> void:
+	if not is_inside_tree():
+		return
 	var half_width := caption.size.x * 0.5
 	var limit := maxf(0.0, get_viewport_rect().size.x * 0.5 - half_width - 12.0)
 	caption.position = Vector2(-half_width + clampf(position.x, -limit, limit) - position.x,

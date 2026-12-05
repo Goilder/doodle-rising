@@ -4,9 +4,12 @@ signal status_changed(message: String, transient: bool)
 signal contract_status_changed(message: String)
 signal delivered(at: Vector2)
 signal cargo_changed
+signal holiday_skin_earned(id: String)
 
 const Marker := preload("res://scripts/mail_marker.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
+const World := preload("res://scripts/world_style.gd")
+const Holiday := preload("res://scripts/holiday_season.gd")
 const FIRST_LETTER_ROW := 5
 const DELIVERY_POINTS := 150
 const DELIVERY_CHARGE := 2
@@ -16,6 +19,7 @@ var letter_row := FIRST_LETTER_ROW
 var box_row := -1
 var portal_row := -1
 var carrying := false
+var holiday_cargo := false
 var crossed_portal := false
 var carried_seconds := 0.0
 var last_seconds_left := -1
@@ -103,6 +107,7 @@ func _add_marker(at: Vector2, postbox: bool) -> Marker:
 	var marker := Marker.new()
 	marker.is_box = postbox
 	marker.biome = GameState.biome_index
+	marker.festive = GameState.biome_index == World.Place.HOLIDAY or (postbox and holiday_cargo)
 	marker.position = at
 	add_child(marker)
 	return marker
@@ -111,6 +116,7 @@ func _add_marker(at: Vector2, postbox: bool) -> Marker:
 func _take_letter(body: Node2D, marker: Marker) -> void:
 	if not GameState.run_active or not body is Courier or marker != letter:
 		return
+	holiday_cargo = marker.festive
 	letter.queue_free()
 	letter = null
 	carrying = true
@@ -121,7 +127,13 @@ func _take_letter(body: Node2D, marker: Marker) -> void:
 	if box != null:
 		box.accepting = true
 	var use_portal := portal_row >= 0 or is_instance_valid(post_portal)
-	status_changed.emit("Письмо у курьера · К порталу" if use_portal else "Письмо у курьера · К ящику", false)
+	if holiday_cargo:
+		if box != null:
+			box.festive = true
+			box.queue_redraw()
+		status_changed.emit("Праздничное письмо · К ящику", false)
+	else:
+		status_changed.emit("Письмо у курьера · К порталу" if use_portal else "Письмо у курьера · К ящику", false)
 	_refresh_contract()
 
 
@@ -136,12 +148,22 @@ func _deliver(body: Node2D, marker: Marker, row: int) -> void:
 	GameState.first_delivery_done = true
 	GameState.flight_contract.record_delivery(carried_seconds, crossed_portal)
 	GameState.claim_contract_reward()
+	var festive_delivery := holiday_cargo
+	if festive_delivery:
+		var reward := GameState.record_holiday_delivery()
+		if not reward.is_empty():
+			holiday_skin_earned.emit(reward)
 	_clear_markers()
 	carrying = false
+	holiday_cargo = false
 	cargo_changed.emit()
-	letter_row = maxi(next_spawn_row + 1, row + 9)
+	var rest_rows := 6 if GameState.biome_index == World.Place.HOLIDAY else 9
+	letter_row = maxi(next_spawn_row + 1, row + rest_rows)
 	var message := "Доставлено · +%d очков" % DELIVERY_POINTS
-	if added_charge > 0:
+	if festive_delivery:
+		var progress := mini(GameState.holiday_letters, Holiday.FINAL_GOAL)
+		message = "Новогодняя почта · %d/%d" % [progress, Holiday.FINAL_GOAL] if GameState.holiday_letters <= Holiday.FINAL_GOAL else "Праздничное письмо доставлено"
+	elif added_charge > 0:
 		message += " · +%d к заряду" % added_charge
 	status_changed.emit(message, true)
 	_refresh_contract(true)
@@ -160,7 +182,7 @@ func advance(player_y: float, bottom: float, next_row: int, delta: float) -> voi
 			status_changed.emit("", false)
 		elif not letter_hint_shown and player_y - letter.position.y < 395.0:
 			letter_hint_shown = true
-			status_changed.emit("Письмо откроет боковой путь", false)
+			status_changed.emit("Праздничное письмо на боковой крыше" if letter.festive else "Письмо откроет боковой путь", false)
 	if box != null and (box.position.y > bottom or player_y < box.position.y - DELIVERY_OVERSHOOT):
 		_miss_delivery("Ящик пропущен")
 	elif is_instance_valid(post_portal) and (post_portal.position.y > bottom or player_y < post_portal.position.y - DELIVERY_OVERSHOOT):
@@ -184,6 +206,7 @@ func _miss_delivery(message: String) -> void:
 	var had_letter := carrying
 	_clear_markers()
 	carrying = false
+	holiday_cargo = false
 	cargo_changed.emit()
 	letter_row = next_spawn_row + 3
 	contract.record_miss()
@@ -212,7 +235,7 @@ func start_map(box_x: float, distance: int) -> void:
 		route_start = 0
 		route_end = box_row
 		destination_x = box_x
-		status_changed.emit("Письмо у курьера · К ящику", false)
+		status_changed.emit("Праздничное письмо · К ящику" if holiday_cargo else "Письмо у курьера · К ящику", false)
 	else:
 		letter_row = FIRST_LETTER_ROW
 		status_changed.emit("", false)

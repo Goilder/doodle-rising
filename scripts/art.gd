@@ -22,7 +22,6 @@ const ROUND_FEET := Vector2(0, 32)
 const ROUND_HAND := Vector2(32, -59)
 const ROUND_SIZE := 106.0
 const ROUND_FOOT_LINE := 368.0
-const ROUND_TEXTURES := ["rise", "glide", "land", "throw_ready", "throw_release"]
 
 var pivot := Node2D.new()
 var sprite := Sprite2D.new()
@@ -30,6 +29,7 @@ var mail_badge := Node2D.new()
 var motion_material := ShaderMaterial.new()
 var rounded_frames: Array[Texture2D] = []
 var active_pose := -1
+var release_hand := ROUND_HAND
 var preview_standing := false
 var airborne := false
 var contact_time := 0.0
@@ -49,12 +49,14 @@ var base_light := Color.WHITE
 var idle_detail := true
 var gesture := Gesture.NONE
 var gesture_time := 0.0
+var holiday_mail := false
 var carrying_mail := false:
 	set(value):
 		carrying_mail = value
 		mail_badge.visible = value
 		if value:
 			_position_mail_badge()
+			mail_badge.queue_redraw()
 var skin_id := SKINS.CLASSIC:
 	set(value):
 		if skin_id == value:
@@ -82,31 +84,32 @@ func _ready() -> void:
 
 
 func _apply_skin() -> void:
-	var portrait := SKINS.portrait(skin_id)
-	sprite.texture = portrait
 	active_pose = -1
-	rounded_frames.clear()
+	rounded_frames = SKINS.pose_frames(skin_id)
 	if uses_rounded_model():
-		rounded_frames.append(portrait)
-		for frame_id: String in ROUND_TEXTURES:
-			rounded_frames.append(load("res://ui/courier/rounded/%s.webp" % frame_id) as Texture2D)
+		var idle := rounded_frames[Pose.IDLE]
+		var skin: Dictionary = SKINS.CATALOG[skin_id]
 		pivot.position = ROUND_FEET
-		sprite.scale = Vector2.ONE * (ROUND_SIZE / portrait.get_height())
-		sprite.position.y = (portrait.get_height() * 0.5 - ROUND_FOOT_LINE) * sprite.scale.y
-		motion_material.set_shader_parameter("eyes", ROUND_EYES)
-		motion_material.set_shader_parameter("paw_zone", ROUND_PAWS)
+		sprite.scale = Vector2.ONE * (ROUND_SIZE / idle.get_height())
+		sprite.position.y = (idle.get_height() * 0.5 - ROUND_FOOT_LINE) * sprite.scale.y
+		release_hand = skin.get("release_hand", ROUND_HAND)
+		motion_material.set_shader_parameter("eyes", skin.get("idle_eyes", ROUND_EYES))
+		motion_material.set_shader_parameter("paw_zone", skin.get("idle_paw", ROUND_PAWS))
 		motion_material.set_shader_parameter("scarf_flow", Vector3.ZERO)
 	else:
+		var portrait := SKINS.portrait(skin_id)
+		sprite.texture = portrait
 		pivot.position = FEET_PIVOT
 		sprite.scale = Vector2.ONE * (ART_SIZE / portrait.get_height())
 		sprite.position.y = -ART_SIZE * 0.49
+		release_hand = ROUND_HAND
 		motion_material.set_shader_parameter("eyes", WINTER_EYES if skin_id == "frost" else EYES)
 		motion_material.set_shader_parameter("paw_zone", LEGACY_PAWS)
 	_apply_pose()
 
 
 func uses_rounded_model() -> bool:
-	return skin_id == SKINS.CLASSIC
+	return not rounded_frames.is_empty()
 
 
 func prepare_throw(look := 0.0) -> float:
@@ -123,7 +126,7 @@ func cancel_throw_preparation() -> void:
 
 
 func release_point() -> Vector2:
-	return pivot.to_global(Vector2(ROUND_HAND.x * visible_facing(), ROUND_HAND.y))
+	return pivot.to_global(Vector2(release_hand.x * visible_facing(), release_hand.y))
 
 
 func visible_facing() -> float:
@@ -328,9 +331,12 @@ func _position_mail_badge() -> void:
 
 
 func _draw_mail_badge() -> void:
-	mail_badge.draw_circle(Vector2.ZERO, 16.0, Color("#24364ae8"), true, -1.0, true)
+	mail_badge.draw_circle(Vector2.ZERO, 16.0, Color("#8f3548f2") if holiday_mail else Color("#24364ae8"), true, -1.0, true)
 	mail_badge.draw_circle(Vector2.ZERO, 15.0, Color("#ffd996ba"), false, 1.8, true)
 	var paper := SOFT.rounded([Vector2(-10, -6), Vector2(10, -6), Vector2(10, 7), Vector2(-10, 7)], 3.0)
 	SOFT.fill(mail_badge, paper, Color("#ffe4a3"))
 	mail_badge.draw_polyline(PackedVector2Array([Vector2(-7, -3), Vector2(0, 2), Vector2(7, -3)]),
 		Color("#815941"), 1.7, true)
+	if holiday_mail:
+		mail_badge.draw_circle(Vector2(0, 2), 3.2, Color("#c04954"), true, -1.0, true)
+		mail_badge.draw_line(Vector2(0, 0), Vector2(0, 4), Color("#ffe0a2"), 1.0, true)

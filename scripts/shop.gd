@@ -2,6 +2,7 @@ extends Node
 
 const SKINS := preload("res://scripts/courier_skins.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
+const Holiday := preload("res://scripts/holiday_season.gd")
 const HERO := preload("res://scripts/menu_art.gd")
 const NO_DRAG := -2
 const MOUSE_DRAG := -1
@@ -223,12 +224,14 @@ func _refresh() -> void:
 		action.text = "Этот облик надет"
 	elif owned:
 		action.text = "Надеть"
+	elif Holiday.REWARDS.has(selected_skin):
+		action.text = "К новогоднему событию"
+		status.text = "Праздничные письма · %d/%d" % [GameState.holiday_letters, Holiday.REWARDS[selected_skin]]
 	elif price < 0:
 		action.text = "К испытаниям"
-		for brief: Dictionary in Contract.BRIEFS.values():
-			if brief.get("skin", "") == selected_skin:
-				status.text = "Пройди «%s»" % brief["title"]
-				break
+		var brief := _selected_skin_contract()
+		if not brief.is_empty():
+			status.text = "Пройди «%s»" % brief["title"]
 	else:
 		action.text = "Купить и надеть · %d" % price
 		if shortfall > 0:
@@ -237,9 +240,19 @@ func _refresh() -> void:
 
 func _apply_selection() -> void:
 	if SKINS.CATALOG[selected_skin]["price"] < 0 and not GameState.unlocked_skins.has(selected_skin):
-		SceneRouter.go(SceneRouter.CONTRACTS)
+		if Holiday.REWARDS.has(selected_skin):
+			SceneRouter.open_holiday(SceneRouter.SHOP)
+		else:
+			SceneRouter.open_routes(_selected_skin_contract().get("begin", -1), SceneRouter.SHOP)
 		return
 	if GameState.select_skin(selected_skin) == OK:
 		_refresh()
 	else:
 		status.text = "Не удалось сохранить выбор"
+
+
+func _selected_skin_contract() -> Dictionary:
+	for brief: Dictionary in Contract.BRIEFS.values():
+		if brief.get("skin", "") == selected_skin:
+			return brief
+	return {}
