@@ -5,7 +5,7 @@ const World := preload("res://scripts/world_style.gd")
 
 signal platform_landed(platform: RoofPlatform)
 signal boost_used
-signal throw_tapped
+signal throw_tapped(at: Vector2)
 
 const GRAVITY := 2200.0
 const JUMP_VELOCITY := -900.0
@@ -18,6 +18,7 @@ const JUMP_BUFFER := 0.12
 const FEET := 24.0
 const TAP_DURATION := 0.24
 const TAP_DISTANCE := 22.0
+const SCREEN_WRAP_MARGIN := 22.0
 
 @onready var art: PaperArt = $Art
 
@@ -39,6 +40,7 @@ var jump_buffer := 0.0
 var queued_bounce := 0.0
 var previous_position := Vector2.ZERO
 var descending := false
+var wrapped_this_step := false
 
 
 func _ready() -> void:
@@ -65,7 +67,7 @@ func _input(event: InputEvent) -> void:
 		if (not event.canceled and event.device != InputEvent.DEVICE_ID_EMULATION
 				and distance < TAP_DISTANCE and touch_elapsed < TAP_DURATION
 				and touch_on_field.call(event.position)):
-			throw_tapped.emit()
+			throw_tapped.emit(event.position)
 		clear_touch()
 	elif event is InputEventScreenDrag and event.index == touch_index:
 		var offset: Vector2 = event.position - touch_origin
@@ -76,6 +78,10 @@ func _input(event: InputEvent) -> void:
 func clear_touch() -> void:
 	touch_index = -1
 	touch_axis = 0.0
+
+
+func horizontal_period() -> float:
+	return get_viewport_rect().size.x + 2.0 * SCREEN_WRAP_MARGIN
 
 
 func step(delta: float) -> void:
@@ -120,10 +126,13 @@ func step(delta: float) -> void:
 
 	var fall_speed := maxf(0.0, velocity.y)
 	move_and_slide()
-	var half_width := get_viewport_rect().size.x * 0.5
-	var limit := maxf(half_width, 316.0) - 25.0
-	position.x = clampf(position.x, -limit, limit)
-	if is_on_floor():
+	var edge := horizontal_period() * 0.5
+	wrapped_this_step = position.x < -edge or position.x >= edge
+	if wrapped_this_step:
+		position.x = wrapf(position.x, -edge, edge)
+		previous_position = position
+		reset_physics_interpolation()
+	if not wrapped_this_step and is_on_floor():
 		for index in get_slide_collision_count():
 			var contact := get_slide_collision(index)
 			var roof := contact.get_collider() as RoofPlatform

@@ -61,6 +61,12 @@ func _ready() -> void:
 	_refresh_graphics()
 
 
+func _exit_tree() -> void:
+	var viewport := get_viewport()
+	if viewport != null and viewport.size_changed.is_connected(_resize_scenery):
+		viewport.size_changed.disconnect(_resize_scenery)
+
+
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_2d()
 	if camera != null and camera.position.y != last_camera_y:

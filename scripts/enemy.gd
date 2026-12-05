@@ -33,6 +33,8 @@ var previous_position := Vector2.ZERO
 var dive_x := 0.0
 var armor := 0
 var hit_flash := 0.0
+var aim_flash := 0.0
+var aim_selected := false
 var roam_random: RandomNumberGenerator
 var roam_from := Vector2.ZERO
 var roam_goal := Vector2.ZERO
@@ -61,6 +63,7 @@ func advance(delta: float, player_x: float) -> void:
 	var last_phase := fposmod(age, GLIDE_CYCLE)
 	age += delta * speed_scale
 	hit_flash = maxf(0.0, hit_flash - delta)
+	aim_flash = maxf(0.0, aim_flash - delta)
 	if species == Species.GLIDER and last_phase < GLIDE_WARNING and fposmod(age, GLIDE_CYCLE) >= GLIDE_WARNING:
 		dive_x = clampf(player_x - roof.position.x, -100.0, 100.0)
 	var offset := _patrol_offset()
@@ -114,6 +117,16 @@ func absorbs_letter() -> bool:
 	return true
 
 
+func mark_aimed() -> void:
+	aim_flash = 0.38
+	queue_redraw()
+
+
+func set_aim_selected(selected: bool) -> void:
+	aim_selected = selected
+	queue_redraw()
+
+
 func _patrol_offset() -> Vector2:
 	var reach := PATROL_RANGE * roof.width_ratio
 	match species:
@@ -146,7 +159,7 @@ func contact_with(player: Courier) -> int:
 	var old_delta := player.previous_position - previous_position
 	var before_feet := old_delta.y + Courier.FEET
 	var now_feet := body_delta.y + Courier.FEET
-	if player.descending and before_feet <= -CONTACT_HALF_HEIGHT and now_feet >= -CONTACT_HALF_HEIGHT:
+	if not player.wrapped_this_step and player.descending and before_feet <= -CONTACT_HALF_HEIGHT and now_feet >= -CONTACT_HALF_HEIGHT:
 		var fraction := inverse_lerp(before_feet, now_feet, -CONTACT_HALF_HEIGHT)
 		if absf(lerpf(old_delta.x, body_delta.x, fraction)) <= CONTACT_HALF_WIDTH + 13.0:
 			return 1
@@ -179,6 +192,12 @@ func _draw() -> void:
 	for x in [-8.0, 8.0]:
 		draw_circle(Vector2(x + facing * 3.0, -4.5), 2.55, INK, true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
+	if aim_selected or aim_flash > 0.0:
+		var alpha := maxf(0.78 if aim_selected else 0.0, minf(1.0, aim_flash * 7.0))
+		for quadrant in 4:
+			var start := quadrant * TAU / 4.0 + 0.27
+			draw_arc(Vector2.ZERO, 31.0, start, start + 0.60, 10,
+				Color(Color("#ffe5a7"), alpha), 2.6, true)
 
 
 func _draw_world_silhouette(edge: Color, body: Color) -> void:

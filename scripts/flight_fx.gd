@@ -55,6 +55,11 @@ func burst(at: Vector2, tint: Color, strength: float = 1.0) -> void:
 	emitter.emitting = true
 
 
+func clear_trail() -> void:
+	trail.clear_points()
+	sample_time = 0.0
+
+
 func advance(delta: float, point: Vector2, boosted: bool, rising: bool) -> void:
 	sample_time += delta
 	if sample_time < 0.026:

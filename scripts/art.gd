@@ -22,6 +22,10 @@ var boost_glow := 0.0
 var boosted := false
 var gesture := Gesture.NONE
 var gesture_time := 0.0
+var carrying_mail := false:
+	set(value):
+		carrying_mail = value
+		queue_redraw()
 var skin_id := SKINS.CLASSIC:
 	set(value):
 		skin_id = value
@@ -139,6 +143,19 @@ func _draw() -> void:
 	draw_set_transform(origin, 0.0, silhouette)
 	_draw_hand(pulse, coat, face)
 	draw_set_transform(Vector2.ZERO)
+	if carrying_mail:
+		_draw_mail_badge()
+
+
+func _draw_mail_badge() -> void:
+	var center := Vector2(-facing * 38.0, -37.0 + sin(clock * 5.5) * 2.0)
+	draw_circle(center, 16.0, Color("#24364ae8"), true, -1.0, true)
+	draw_circle(center, 15.0, Color("#ffd996ba"), false, 1.8, true)
+	var paper := SOFT.rounded([center + Vector2(-10, -6), center + Vector2(10, -6),
+		center + Vector2(10, 7), center + Vector2(-10, 7)], 3.0)
+	SOFT.fill(self, paper, Color("#ffe4a3"))
+	draw_polyline(PackedVector2Array([center + Vector2(-7, -3), center + Vector2(0, 2),
+		center + Vector2(7, -3)]), Color("#815941"), 1.7, true)
 
 
 func _gesture_pulse() -> float:

@@ -8,9 +8,9 @@ signal cargo_changed
 const Marker := preload("res://scripts/mail_marker.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
 const FIRST_LETTER_ROW := 5
-const BOX_DISTANCE := 3
 const DELIVERY_POINTS := 150
 const DELIVERY_CHARGE := 2
+const DELIVERY_OVERSHOOT := 360.0
 
 var letter_row := FIRST_LETTER_ROW
 var box_row := -1
@@ -27,7 +27,8 @@ var letter_hint_shown := false
 var route_id := 0
 var route_start := -1
 var route_end := -1
-var route_side := 0.0
+var route_from_x := 0.0
+var destination_x := 0.0
 
 
 func wants_letter(row: int) -> bool:
@@ -46,6 +47,11 @@ func wants_mail_step(row: int) -> bool:
 	return row > route_start and row < route_end
 
 
+func step_x(row: int) -> float:
+	var progress := inverse_lerp(float(route_start), float(route_end), float(row))
+	return lerpf(route_from_x, destination_x, progress)
+
+
 func defer_row(row: int) -> void:
 	if wants_letter(row):
 		letter_row += 1
@@ -57,17 +63,18 @@ func defer_row(row: int) -> void:
 		route_end = portal_row
 
 
-func place_letter(roof: RoofPlatform, row: int) -> void:
+func place_letter(roof: RoofPlatform, row: int, target_x: float, distance: int) -> void:
 	letter_row = -1
 	route_id += 1
 	route_start = row
-	route_end = row + BOX_DISTANCE
-	route_side = signf(roof.position.x)
+	route_end = row + distance
+	route_from_x = roof.position.x
+	destination_x = target_x
 	var contract := GameState.flight_contract
 	if contract.kind == Contract.Kind.PORTAL and not contract.completed:
-		portal_row = row + BOX_DISTANCE
+		portal_row = route_end
 	else:
-		box_row = row + BOX_DISTANCE
+		box_row = route_end
 	letter = _add_marker(roof.position + Vector2(0, -49), false)
 	letter.body_entered.connect(_take_letter.bind(letter), CONNECT_DEFERRED)
 
@@ -82,6 +89,14 @@ func place_box(roof: RoofPlatform, row: int) -> void:
 func track_portal(portal: ThemePortal) -> void:
 	portal_row = -1
 	post_portal = portal
+
+
+func delivery_target() -> Node2D:
+	if not carrying:
+		return null
+	if is_instance_valid(post_portal):
+		return post_portal
+	return box
 
 
 func _add_marker(at: Vector2, postbox: bool) -> Marker:
@@ -106,7 +121,7 @@ func _take_letter(body: Node2D, marker: Marker) -> void:
 	if box != null:
 		box.accepting = true
 	var use_portal := portal_row >= 0 or is_instance_valid(post_portal)
-	status_changed.emit("Ступени раскрыты · К порталу" if use_portal else "Ступени раскрыты · К ящику", false)
+	status_changed.emit("Письмо у курьера · К порталу" if use_portal else "Письмо у курьера · К ящику", false)
 	_refresh_contract()
 
 
@@ -146,9 +161,9 @@ func advance(player_y: float, bottom: float, next_row: int, delta: float) -> voi
 		elif not letter_hint_shown and player_y - letter.position.y < 395.0:
 			letter_hint_shown = true
 			status_changed.emit("Письмо откроет боковой путь", false)
-	if box != null and (box.position.y > bottom or player_y < box.position.y - 245.0):
+	if box != null and (box.position.y > bottom or player_y < box.position.y - DELIVERY_OVERSHOOT):
 		_miss_delivery("Ящик пропущен")
-	elif is_instance_valid(post_portal) and (post_portal.position.y > bottom or player_y < post_portal.position.y - 245.0):
+	elif is_instance_valid(post_portal) and (post_portal.position.y > bottom or player_y < post_portal.position.y - DELIVERY_OVERSHOOT):
 		_miss_delivery("Портал пропущен")
 
 
@@ -173,18 +188,18 @@ func _refresh_contract(force := false) -> void:
 		contract_status_changed.emit(contract.status(seconds_left))
 
 
-func start_map() -> void:
+func start_map(box_x: float, distance: int) -> void:
 	_clear_markers()
 	next_spawn_row = 0
 	if carrying:
 		crossed_portal = true
 		letter_row = -1
-		box_row = 3
+		box_row = distance
 		route_id += 1
 		route_start = 0
 		route_end = box_row
-		route_side = 1.0
-		status_changed.emit("Ступени раскрыты · К ящику", false)
+		destination_x = box_x
+		status_changed.emit("Письмо у курьера · К ящику", false)
 	else:
 		letter_row = FIRST_LETTER_ROW
 		status_changed.emit("", false)
@@ -203,4 +218,5 @@ func _clear_markers() -> void:
 	letter_hint_shown = false
 	route_start = -1
 	route_end = -1
-	route_side = 0.0
+	route_from_x = 0.0
+	destination_x = 0.0

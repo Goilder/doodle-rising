@@ -9,6 +9,7 @@ const SOFT := preload("res://scripts/soft_shape.gd")
 const LIGHT := preload("res://scripts/paper_light.gd")
 const World := preload("res://scripts/world_style.gd")
 const HALF_WIDTH := 98.0
+const OUTER_EDGE := 350.0
 const MOTION_AMPLITUDE := 54.0
 const TOP_COLORS := [
 	Color("#b2d8c6"), Color("#b5cce6"), Color("#e5bcb9"), Color("#edc2a5"),
@@ -41,11 +42,14 @@ func place(at: Vector2, speed: float, start_phase: float, span: float = 1.0, alt
 	position = at
 	home_x = at.x
 	phase = start_phase
-	width_ratio = span
+	# Оставляем место у шва экрана, чтобы перенос не перескакивал через коллизию крыши.
+	var minimum_motion := 14.0 if kind == Kind.MOVING else 0.0
+	var available_width := OUTER_EDGE - absf(home_x)
+	width_ratio = minf(span, (available_width - minimum_motion) / HALF_WIDTH)
 	side_route = alternate
 	var collider := $CollisionShape2D.shape as RectangleShape2D
 	collider.size.x = 2.0 * HALF_WIDTH * width_ratio
-	motion_span = clampf(338.0 - absf(home_x) - HALF_WIDTH * width_ratio, 12.0, MOTION_AMPLITUDE)
+	motion_span = clampf(available_width - HALF_WIDTH * width_ratio, minimum_motion, MOTION_AMPLITUDE)
 	if kind == Kind.MOVING:
 		position.x += sin(phase) * motion_span
 	motion_speed = speed

@@ -1,6 +1,17 @@
 extends Node
 
 const EFFECT_POOL_SIZE := 6
+const EVENING_ROUTE := preload("res://audio/evening-route.wav")
+const EFFECTS: Array[AudioStream] = [
+	preload("res://audio/spring.wav"),
+	preload("res://audio/throw.wav"),
+	preload("res://audio/delivery.wav"),
+	preload("res://audio/lift.wav"),
+	preload("res://audio/stamp.wav"),
+	preload("res://audio/recovery.wav"),
+]
+
+enum Cue { SPRING, THROW, DELIVERY, LIFT, STAMP, RECOVERY }
 
 var music_player := AudioStreamPlayer.new()
 var effects: Array[AudioStreamPlayer] = []
@@ -16,6 +27,7 @@ func _ready() -> void:
 			AudioServer.set_bus_name(index, bus)
 			AudioServer.set_bus_send(index, &"Master")
 	music_player.bus = &"Music"
+	music_player.volume_db = -10.0
 	add_child(music_player)
 	for index in EFFECT_POOL_SIZE:
 		var sound := AudioStreamPlayer.new()
@@ -23,6 +35,27 @@ func _ready() -> void:
 		add_child(sound)
 		effects.append(sound)
 	apply_settings()
+	GameState.stamps_awarded.connect(func() -> void: cue(Cue.STAMP))
+	set_process_input(OS.has_feature("web"))
+	if not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		_start_music()
+
+
+func _input(event: InputEvent) -> void:
+	if (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
+		_start_music()
+		set_process_input(false)
+
+
+func _start_music() -> void:
+	var track := EVENING_ROUTE.duplicate() as AudioStreamWAV
+	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	track.loop_end = roundi(track.get_length() * track.mix_rate)
+	play_music(track)
+
+
+func cue(effect: Cue) -> void:
+	play_effect(EFFECTS[effect])
 
 
 func apply_settings() -> void:

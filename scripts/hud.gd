@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const World := preload("res://scripts/world_style.gd")
+const MailPointer := preload("res://scripts/mail_pointer.gd")
 const NO_HOLD := -2
 const MOUSE_HOLD := -1
 const BOOST_HOLD_SECONDS := 0.38
@@ -22,9 +23,10 @@ var mail_tween: Tween
 var contract_banner: PanelContainer
 var contract_label: Label
 var pause_overlay: ColorRect
+var mail_pointer := MailPointer.new()
 var previous_score := -1
 var previous_charge := -1
-var intro_step := -1
+var movement_tip_seen := false
 var held_pointer := NO_HOLD
 var hold_origin := Vector2.ZERO
 var hold_elapsed := 0.0
@@ -33,6 +35,8 @@ var hold_elapsed := 0.0
 func _ready() -> void:
 	layer = 5
 	set_process(false)
+	add_child(mail_pointer)
+	mail_pointer.hide()
 	var root := FlightUI.root_control()
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -221,33 +225,43 @@ func refresh() -> void:
 		previous_charge = GameState.charge
 		boost_button.disabled = previous_charge < 5
 		boost_button.text = "Взлёт · %d/5" % previous_charge if boost_button.disabled else "Взлёт · удержи"
+	boost_button.visible = GameState.first_delivery_done or GameState.charge > 0
 
 
 func is_game_surface(at: Vector2) -> bool:
 	return (not pause_overlay.visible
 		and not pause_button.get_global_rect().has_point(at)
-		and not boost_button.get_global_rect().has_point(at))
+		and (not boost_button.visible or not boost_button.get_global_rect().has_point(at)))
 
 
 func guide(time: float) -> void:
-	if not GameState.first_delivery_done and time < 7.0:
-		var step := 0 if time < 3.2 else 1
-		if step != intro_step and not mail_banner.visible:
-			intro_step = step
-			show_mail_status(_control_hint(step), true)
+	if not GameState.first_delivery_done and not movement_tip_seen and time < 3.0 and not mail_banner.visible:
+		movement_tip_seen = true
+		show_mail_status(_movement_hint(), true)
 
 
-func _control_hint(step: int) -> String:
-	var touch := DisplayServer.is_touchscreen_available()
-	if step == 1:
-		return "Коснись поля, чтобы бросить письмо" if touch else "Пробел или клик · Бросить письмо"
-	if touch:
+func _movement_hint() -> String:
+	if DisplayServer.is_touchscreen_available():
 		match int(GameState.settings["control_scheme"]):
 			0:
 				return "Веди палец в сторону · Прыжок автоматический"
 			1:
 				return "Наклоняй устройство · Прыжок автоматический"
 	return "A/D или ←/→ · Прыжок автоматический"
+
+
+func try_show_combat_hint() -> bool:
+	if mail_banner.visible or biome_banner.visible:
+		return false
+	var touch := DisplayServer.is_touchscreen_available()
+	var message := "Тап по врагу · Выбрать цель" if touch else "Клик или Tab · Выбор цели"
+	show_location_notice(message)
+	return true
+
+
+func show_recovery() -> void:
+	if not biome_banner.visible:
+		show_location_notice("Возврат на крышу")
 
 
 func show_contract_status(message: String) -> void:
@@ -287,3 +301,5 @@ func show_pause(paused: bool) -> void:
 	if paused and held_pointer != NO_HOLD:
 		_clear_hold()
 	pause_overlay.visible = paused
+	if paused:
+		mail_pointer.hide()

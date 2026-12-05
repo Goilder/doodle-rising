@@ -6,6 +6,7 @@ const RESULTS := "res://scenes/game_over.tscn"
 const SETTINGS := "res://scenes/settings.tscn"
 const SHOP := "res://scenes/shop.tscn"
 const CONTRACTS := "res://scenes/contracts.tscn"
+const HELP := "res://scenes/flight_help.tscn"
 
 var cover := ColorRect.new()
 var transitioning := false

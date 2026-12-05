@@ -49,6 +49,10 @@ func _ready() -> void:
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.open_shop, Vector2(96, 93)))
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.CONTRACTS, "Почтовые заказы", SceneRouter.go.bind(SceneRouter.CONTRACTS), Vector2(96, 93)))
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(96, 93)))
+	var help := FlightUI.button("Как играть", SceneRouter.go.bind(SceneRouter.HELP), false, 52)
+	help.theme_type_variation = &"CompactButton"
+	help.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	actions.add_child(help)
 
 	GameState.appearance_changed.connect(_refresh_theme)
 	_refresh_theme()

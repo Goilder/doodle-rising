@@ -3,6 +3,7 @@ extends Node
 signal biome_changed
 signal appearance_changed
 signal graphics_changed
+signal stamps_awarded
 
 const SAVE_PATH := "user://save.cfg"
 const SKINS := preload("res://scripts/courier_skins.gd")
@@ -34,6 +35,7 @@ var boost_active := false
 var new_record := false
 var run_active := false
 var first_delivery_done := false
+var combat_tip_seen := false
 var selected_contract := Contract.Kind.NONE
 var selected_world: int = World.Place.CITY
 var flight_contract := Contract.new()
@@ -52,6 +54,7 @@ func _ready() -> void:
 	best_score = maxi(0, int(config.get_value("progress", "best_score", 0)))
 	total_runs = maxi(0, int(config.get_value("progress", "total_runs", 0)))
 	first_delivery_done = bool(config.get_value("progress", "first_delivery_done", false))
+	combat_tip_seen = bool(config.get_value("progress", "combat_tip_seen", false))
 	unlocked_skins = PackedStringArray(config.get_value("progress", "unlocked_skins", unlocked_skins))
 	if not unlocked_skins.has(SKINS.CLASSIC):
 		unlocked_skins.append(SKINS.CLASSIC)
@@ -197,6 +200,8 @@ func finish_run(reason := "") -> void:
 	earned_stamps = floori(float(score) / POINTS_PER_STAMP)
 	stamps += earned_stamps
 	save_progress()
+	if earned_stamps > 0:
+		stamps_awarded.emit()
 
 
 func select_skin(id: String) -> Error:
@@ -227,6 +232,7 @@ func save_progress() -> Error:
 	config.set_value("progress", "best_score", best_score)
 	config.set_value("progress", "total_runs", total_runs)
 	config.set_value("progress", "first_delivery_done", first_delivery_done)
+	config.set_value("progress", "combat_tip_seen", combat_tip_seen)
 	config.set_value("progress", "unlocked_skins", unlocked_skins)
 	config.set_value("progress", "unlocked_worlds", unlocked_worlds)
 	config.set_value("progress", "equipped_skin", equipped_skin)
