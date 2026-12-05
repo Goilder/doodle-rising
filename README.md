@@ -18,7 +18,7 @@
 | Награды за полёт и сохранения | [game_state.gd](scripts/game_state.gd) |
 | Врагов, препятствия и маршруты | [enemy.gd](scripts/enemy.gd), [game.gd](scripts/game.gd) |
 | Анимированные подсказки и звук | [flight_help.gd](scripts/flight_help.gd), [audio_manager.gd](scripts/audio_manager.gd) |
-| Киносвет и фон | [sky.gd](scripts/sky.gd), [city_layer.gd](scripts/city_layer.gd), [scenery_mote.gd](scripts/scenery_mote.gd), [paper_light.gd](scripts/paper_light.gd) |
+| Фоны экранов и киносвет | [sky.gd](scripts/sky.gd), [flight_landscape.gd](scripts/flight_landscape.gd), [flight_paper.gdshader](shaders/flight_paper.gdshader) |
 | Сборки для Windows, Web, Android ARM64 и iOS | [export_presets.cfg](export_presets.cfg) |
 
 ## Чек-лист перед релизом

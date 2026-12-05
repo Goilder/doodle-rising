@@ -53,7 +53,7 @@ func _ready() -> void:
 	shortcuts.add_theme_constant_override("separation", 20)
 	actions.add_child(shortcuts)
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.SHOP, "Магазин", SceneRouter.open_shop, Vector2(96, 93)))
-	shortcuts.add_child(_icon(MENU_ICON.Glyph.CONTRACTS, "Почтовые заказы", SceneRouter.go.bind(SceneRouter.CONTRACTS), Vector2(96, 93)))
+	shortcuts.add_child(_icon(MENU_ICON.Glyph.CONTRACTS, "Почтовые маршруты и локации", SceneRouter.go.bind(SceneRouter.CONTRACTS), Vector2(96, 93)))
 	shortcuts.add_child(_icon(MENU_ICON.Glyph.SETTINGS, "Настройки", SceneRouter.go.bind(SceneRouter.SETTINGS), Vector2(96, 93)))
 	var help := FlightUI.button("Как играть", SceneRouter.go.bind(SceneRouter.HELP), false, 52)
 	help.theme_type_variation = &"CompactButton"

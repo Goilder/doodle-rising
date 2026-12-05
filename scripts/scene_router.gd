@@ -17,7 +17,6 @@ var shop_return := MENU
 func _ready() -> void:
 	layer = 90
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	cover.color = Color("#17192b")
 	cover.modulate.a = 0.0
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cover)
@@ -34,6 +33,7 @@ func go(scene: String) -> void:
 	if transitioning:
 		return
 	transitioning = true
+	cover.color = Color(FlightUI.DAY_PAPER if GameState.is_light_theme() else FlightUI.NIGHT_PAPER, 1.0)
 	cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	await create_tween().tween_property(cover, "modulate:a", 1.0, 0.18).finished
 	var tree := get_tree()

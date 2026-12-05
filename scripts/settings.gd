@@ -26,7 +26,7 @@ func _ready() -> void:
 	lighting_button.name = "CinematicLighting"
 	lighting_button.toggle_mode = true
 	items.add_child(lighting_button)
-	items.add_child(FlightUI.label("Мягкие тени, лучи и блики", FlightUI.Text.CAPTION, FlightUI.SOFT))
+	items.add_child(FlightUI.label("Мягкие тени и световые ореолы", FlightUI.Text.CAPTION, FlightUI.SOFT))
 	GameState.graphics_changed.connect(_refresh_lighting)
 	_refresh_lighting()
 	FlightUI.space(column, 10)

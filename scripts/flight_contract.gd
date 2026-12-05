@@ -13,7 +13,7 @@ const BRIEFS := {
 	Kind.FIRST_LETTER: {"title": "Первое письмо", "begin": World.Place.CITY},
 	Kind.EXPRESS: {"title": "Экспресс", "task": "Доставь письмо за 12 секунд после подбора.",
 		"begin": World.Place.CITY, "opens": World.Place.BEACH, "skin": "breeze"},
-	Kind.PORTAL: {"title": "Между мирами", "task": "Забери письмо на пляже и доставь его через портал.",
+	Kind.PORTAL: {"title": "Между мирами", "task": "Забери письмо на пляже и доставь его через портал в Лунную оранжерею.",
 		"begin": World.Place.BEACH, "opens": World.Place.GREENHOUSE, "skin": "dew"},
 	Kind.STREAK: {"title": "Почтовая эстафета", "task": "Доставь два письма подряд без пропусков.",
 		"begin": World.Place.GREENHOUSE, "opens": World.Place.COPPER, "skin": "brass"},

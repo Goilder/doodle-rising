@@ -3,37 +3,70 @@ extends Area2D
 
 signal entered(portal: ThemePortal)
 
-const LIGHT := preload("res://scripts/paper_light.gd")
 const World := preload("res://scripts/world_style.gd")
+const ART := preload("res://ui/worlds/postal-portal.webp")
+const GLOW := preload("res://shaders/portal_glow.gdshader")
+const ART_HEIGHT := 101.0
 
-var age := 0.0
-var destination := 1
+var destination: int = World.Place.GREENHOUSE:
+	set(value):
+		destination = value
+		if is_node_ready():
+			_refresh_destination()
+var aperture := ShaderMaterial.new()
+var caption := PanelContainer.new()
+var caption_text: Label
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var doorway := Sprite2D.new()
+	doorway.texture = ART
+	doorway.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	doorway.scale = Vector2.ONE * (ART_HEIGHT / float(ART.get_height()))
+	doorway.position.y = -4.0
+	aperture.shader = GLOW
+	doorway.material = aperture
+	add_child(doorway)
+
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.theme_type_variation = FlightUI.BADGE
+	add_child(caption)
+	caption_text = FlightUI.label("", FlightUI.Text.CAPTION, FlightUI.CREAM, true)
+	caption.add_child(caption_text)
+	caption.resized.connect(_place_caption)
+	get_viewport().size_changed.connect(_place_caption)
+	GameState.graphics_changed.connect(_refresh_motion)
+	GameState.appearance_changed.connect(_refresh_theme)
+	_refresh_motion()
+	_refresh_theme()
+	_refresh_destination()
 
 
-func _process(delta: float) -> void:
-	age += delta
-	queue_redraw()
+func _refresh_destination() -> void:
+	var world: Dictionary = World.WORLDS[destination]
+	caption_text.text = world["name"]
+	caption.reset_size()
+	var tint: Color = world["light"]
+	aperture.set_shader_parameter("destination_tint", Vector3(tint.r, tint.g, tint.b))
+	_place_caption()
+
+
+func _place_caption() -> void:
+	var half_width := caption.size.x * 0.5
+	var limit := maxf(0.0, get_viewport_rect().size.x * 0.5 - half_width - 12.0)
+	caption.position = Vector2(-half_width + clampf(position.x, -limit, limit) - position.x,
+		-ART_HEIGHT * 0.5 - caption.size.y - 7.0)
+
+
+func _refresh_motion() -> void:
+	aperture.set_shader_parameter("animated", int(GameState.settings["quality"]) < 2)
+
+
+func _refresh_theme() -> void:
+	caption.theme = FlightUI.appearance_theme()
 
 
 func _on_body_entered(body: Node2D) -> void:
 	if body is Courier:
 		entered.emit(self)
-
-
-func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 0.88)
-	var pulse := 1.0 + sin(age * 3.2) * 0.08
-	var tint: Color = World.WORLDS[destination]["light"]
-	if GameState.settings["cinematic_light"]:
-		var radius := Vector2.ONE * (78.0 * pulse)
-		draw_texture_rect(LIGHT.gradient(), Rect2(-radius, radius * 2.0), false, Color(tint, 0.44))
-	else:
-		draw_circle(Vector2.ZERO, 48.0 * pulse, Color(tint, 0.10), true, -1.0, true)
-	draw_arc(Vector2.ZERO, 34.0 * pulse, age, age + TAU * 0.78, 40, Color(tint, 0.75), 5.0, true)
-	draw_arc(Vector2.ZERO, 24.0, -age * 1.4, -age * 1.4 + TAU * 0.64, 32, Color("#fff1d2"), 2.5, true)
-	draw_colored_polygon(PackedVector2Array([Vector2(0,-14),Vector2(14,0),Vector2(0,14),Vector2(-14,0)]), Color(tint,0.82))

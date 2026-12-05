@@ -8,3 +8,4 @@ script = ExtResource("1")
 
 [node name="Sky" type="Node" parent="."]
 script = ExtResource("2")
+result_view = true

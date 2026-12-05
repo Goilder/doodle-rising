@@ -10,6 +10,7 @@ uniform vec3 haze = vec3(0.61, 0.57, 0.54);
 uniform bool daylight = true;
 uniform bool mist_enabled = true;
 uniform bool cinematic = false;
+uniform bool interface_backdrop = false;
 
 float mist_at(vec2 point) {
 	return 1.0 - smoothstep(0.0, 1.0, dot(point, point));
@@ -37,6 +38,11 @@ void fragment() {
 	if (cinematic) {
 		float diffusion = mist_at((uv - vec2(0.73, 0.40 + ascent * 0.15)) * vec2(2.5, 2.2));
 		paper = mix(paper, sunlight, diffusion * (daylight ? 0.085 : 0.065));
+	}
+	if (interface_backdrop) {
+		vec3 wash = daylight ? vec3(0.96, 0.90, 0.82) : vec3(0.09, 0.14, 0.15);
+		float amount = daylight ? 0.16 + corridor * 0.25 : 0.28 + corridor * 0.28;
+		paper = mix(paper, wash, amount);
 	}
 	COLOR = vec4(paper, 1.0);
 }

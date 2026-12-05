@@ -6,12 +6,15 @@ const World := preload("res://scripts/world_style.gd")
 var list: VBoxContainer
 var scroll: ScrollContainer
 var tabs: Array[Button] = []
+var offers: Dictionary[int, Button] = {}
 
 
 func _ready() -> void:
 	var root := FlightUI.layer(self)
 	var column := FlightUI.layout(root)
 	column.add_child(FlightUI.label("Почтовые маршруты", FlightUI.Text.TITLE))
+	column.add_child(FlightUI.label("Открыто %d из %d районов" % [GameState.unlocked_worlds.size(), World.WORLDS.size()],
+		FlightUI.Text.CAPTION, FlightUI.SOFT, true))
 	var navigation := HBoxContainer.new()
 	navigation.add_theme_constant_override("separation", FlightUI.SMALL_GAP)
 	column.add_child(navigation)
@@ -19,6 +22,7 @@ func _ready() -> void:
 		var title := "Испытания" if index == 0 else "Локации"
 		var button := FlightUI.button(title, _show_list.bind(index), false, 62)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.toggle_mode = true
 		navigation.add_child(button)
 		tabs.append(button)
 	scroll = ScrollContainer.new()
@@ -38,6 +42,8 @@ func _ready() -> void:
 func _show_list(page: int) -> void:
 	for index in tabs.size():
 		tabs[index].theme_type_variation = &"PrimaryButton" if index == page else &"CompactButton"
+		tabs[index].set_pressed_no_signal(index == page)
+	offers.clear()
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
@@ -47,9 +53,10 @@ func _show_list(page: int) -> void:
 				_add_offer(kind)
 	else:
 		_add_location(World.Place.CITY)
-		for brief: Dictionary in Contract.BRIEFS.values():
+		for kind: Contract.Kind in Contract.BRIEFS:
+			var brief: Dictionary = Contract.BRIEFS[kind]
 			if brief.has("opens"):
-				_add_location(brief["opens"], brief["title"])
+				_add_location(brief["opens"], kind)
 	scroll.set_deferred("scroll_vertical", 0)
 
 
@@ -68,21 +75,40 @@ func _add_offer(kind: Contract.Kind) -> void:
 	button.accessibility_name = "Начать испытание «%s»" % brief["title"]
 	button.disabled = not available
 	card.add_child(button)
+	offers[kind] = button
 
 
-func _add_location(index: int, trial := "") -> void:
+func _add_location(index: int, unlock_kind := Contract.Kind.NONE) -> void:
 	var world: Dictionary = World.WORLDS[index]
 	var available := GameState.is_world_unlocked(index)
 	var card := _card(world["name"], world["detail"])
 	var hint := FlightUI.label("%s · %s" % [world["pickup"], World.BOOST_HINTS[world["boost"]]], FlightUI.Text.CAPTION, FlightUI.MINT)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(hint)
-	var caption := "Лететь" if available else "За испытание «%s»" % trial
-	var action := FlightUI.button(caption, _start_location.bind(index), available, 54)
+	var action: Button
+	if available:
+		action = FlightUI.button("Лететь", _start_location.bind(index), true, 54)
+		action.accessibility_name = "Лететь в локацию «%s»" % world["name"]
+	else:
+		var trial: String = Contract.BRIEFS[unlock_kind]["title"]
+		var unlock := FlightUI.label("Откроется после «%s»" % trial, FlightUI.Text.CAPTION, FlightUI.SOFT)
+		unlock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(unlock)
+		action = FlightUI.button("К испытанию", _show_unlock_offer.bind(unlock_kind), false, 54)
+		action.accessibility_name = "К испытанию «%s»" % trial
 	action.add_theme_font_size_override("font_size", FlightUI.TEXT_SIZES[FlightUI.Text.CAPTION])
-	action.disabled = not available
-	action.accessibility_name = "Лететь в локацию «%s»" % world["name"]
 	card.add_child(action)
+
+
+func _show_unlock_offer(kind: Contract.Kind) -> void:
+	_show_list(0)
+	await get_tree().process_frame
+	var offer := offers.get(kind) as Button
+	if offer == null:
+		return
+	scroll.ensure_control_visible(offer.get_parent().get_parent() as Control)
+	if not offer.disabled:
+		offer.grab_focus()
 
 
 func _card(title: String, description: String) -> VBoxContainer:

@@ -40,6 +40,7 @@ var selected_contract := Contract.Kind.NONE
 var selected_world: int = World.Place.CITY
 var flight_contract := Contract.new()
 var finish_reason := ""
+var finished_backdrop_altitude := 0.0
 var new_world := -1
 var new_skin := ""
 
@@ -128,6 +129,7 @@ func start_run() -> void:
 		start = int(Contract.BRIEFS[kind]["begin"])
 	flight_contract = Contract.new(kind)
 	finish_reason = ""
+	finished_backdrop_altitude = 0.0
 	new_world = -1
 	new_skin = ""
 	change_biome(start)
@@ -143,7 +145,7 @@ func start_run() -> void:
 
 
 func change_biome(index: int) -> void:
-	if not is_world_unlocked(index):
+	if index < 0 or index >= World.WORLDS.size():
 		return
 	biome_index = index
 	current_biome = World.WORLDS[biome_index]["name"]
@@ -187,11 +189,12 @@ func award(points: int, charges: int = 0) -> void:
 	update_height(max_height)
 
 
-func finish_run(reason := "") -> void:
+func finish_run(reason := "", backdrop_altitude := 0.0) -> void:
 	if not run_active:
 		return
 	run_active = false
 	finish_reason = reason
+	finished_backdrop_altitude = backdrop_altitude
 	boost_active = false
 	total_runs += 1
 	new_record = score > best_score

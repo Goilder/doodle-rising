@@ -15,6 +15,10 @@ const SMALL_GAP := 8
 const BUTTON_RADIUS := 25
 const CARD_RADIUS := 32
 const BADGE_RADIUS := 21
+const DAY_INK := Color("#243631")
+const NIGHT_INK := Color("#fbf0dd")
+const DAY_PAPER := Color("#faf3e6f4")
+const NIGHT_PAPER := Color("#202d30f2")
 
 enum Text { BODY, CAPTION, SECTION, TITLE, SCORE, STAT, WORDMARK }
 
@@ -104,16 +108,16 @@ static func space(parent: Control, height: int) -> void:
 
 static func _make_theme(daylight: bool) -> Theme:
 	var theme := THEME.duplicate() as Theme
-	var text := Color("#253444") if daylight else Color("#fff4e3")
-	var muted := Color("#44566a") if daylight else Color("#c3cdda")
-	var accent := Color("#216356") if daylight else Color("#bfe9d2")
-	var warm := Color("#844937") if daylight else Color("#f5c5a5")
-	var paper := Color("#fbf5ebed") if daylight else Color("#242d3bec")
-	var inset := Color("#eadfd3ea") if daylight else Color("#323a49ea")
-	var bevel := Color("#fffcf5d6") if daylight else Color("#e3e1ee38")
-	var shadow := Color("#23304129") if daylight else Color("#0d101949")
-	var action := Color("#256859") if daylight else Color("#bfe8cf")
-	var action_text := Color("#fffaf3") if daylight else Color("#233c34")
+	var text := DAY_INK if daylight else NIGHT_INK
+	var muted := Color("#49584f") if daylight else Color("#c4cfc5")
+	var accent := Color("#214f43") if daylight else Color("#b5dfc9")
+	var warm := Color("#8b452f") if daylight else Color("#ffc4a5")
+	var paper := DAY_PAPER if daylight else NIGHT_PAPER
+	var inset := Color("#efe3d0f4") if daylight else Color("#2b3c39f5")
+	var bevel := Color("#fdf8ecd6") if daylight else Color("#b9d1c033")
+	var shadow := Color("#59423129") if daylight else Color("#111e1b54")
+	var action := accent
+	var action_text := Color("#fff7e6") if daylight else Color("#17362d")
 
 	theme.set_color("font_color", CREAM, text)
 	for tone in [SOFT, MINT, PEACH]:
@@ -188,7 +192,7 @@ static func _knob(inside: Color, rim: Color) -> Texture2D:
 
 
 static func appearance_inactive() -> Color:
-	return Color("#dae2e7") if GameState.is_light_theme() else Color("#303949")
+	return Color("#e9dfce") if GameState.is_light_theme() else Color("#2c3b39")
 
 
 static func _surface(fill: Color, bevel: Color, shadow: Color, radius: int, margin: Vector2) -> StyleBoxFlat:

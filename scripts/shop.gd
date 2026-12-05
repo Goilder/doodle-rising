@@ -179,8 +179,11 @@ func _back() -> void:
 
 
 func _select(id: String) -> void:
+	var changed := id != selected_skin
 	selected_skin = id
 	_refresh()
+	if changed and preview.courier.is_processing():
+		preview.courier.play(PaperArt.Gesture.WAVE)
 
 
 func _step_skin(direction: int) -> void:
@@ -211,7 +214,7 @@ func _refresh() -> void:
 	skin_name.text = skin["name"]
 	description.text = skin["description"]
 	page_hint.text = "Облик %d из %d" % [skin_ids.find(selected_skin) + 1, skin_ids.size()]
-	preview.courier.skin_id = selected_skin
+	preview.set_skin(selected_skin)
 	for id in thumbnails:
 		thumbnails[id].theme_type_variation = &"PrimaryButton" if id == selected_skin else &"CompactButton"
 	action.disabled = equipped or (not owned and price >= 0 and shortfall > 0)

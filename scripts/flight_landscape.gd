@@ -38,6 +38,10 @@ func set_graphics(quality: int, cinematic: bool) -> void:
 	paper.set_shader_parameter("cinematic", cinematic)
 
 
+func set_interface_backdrop(enabled: bool) -> void:
+	paper.set_shader_parameter("interface_backdrop", enabled)
+
+
 func set_altitude(altitude: float) -> void:
 	var ascent := 1.0 - exp(-altitude / 4700.0)
 	var slow_mist := fposmod(altitude * 0.00015 + 0.17, 1.44) - 0.22

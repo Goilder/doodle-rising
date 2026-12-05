@@ -18,19 +18,32 @@ func _ready() -> void:
 		roof.position.y = 238.0
 		roof.scale = Vector2(1.13, 1.02)
 		add_child(roof)
+	courier.preview_standing = true
 	add_child(courier)
 	courier.set_process(animate)
-	set_process(animate)
-	courier.skin_id = GameState.equipped_skin
-	courier.position.y = 130.0
+	courier.scale = Vector2.ONE * (2.95 if featured else 1.78)
+	set_skin(GameState.equipped_skin)
 	resized.connect(_center_art)
 	GameState.appearance_changed.connect(queue_redraw)
 	_center_art()
-	courier.scale = Vector2.ONE * (2.95 if featured else 1.78)
-	courier.wind = 270.0
-	courier.climb = 0.62
-	courier.set_flight(-0.62, false)
-	courier.rotation = -0.13
+
+
+func set_skin(id: String) -> void:
+	courier.skin_id = id
+	var rounded := courier.uses_rounded_model()
+	if rounded:
+		courier.position.y = 149.0 if featured else roof.position.y - courier.pivot.position.y * courier.scale.y
+		courier.wind = 0.0
+		courier.climb = 0.0
+		courier.set_flight(0.0, false)
+		courier.rotation = 0.0
+	else:
+		courier.position.y = 130.0
+		courier.wind = 270.0
+		courier.climb = 0.62
+		courier.set_flight(-0.62, false)
+		courier.rotation = -0.13
+	set_process(courier.is_processing() and not rounded)
 
 
 func _center_art() -> void:

@@ -114,7 +114,7 @@ func _ready() -> void:
 	mail_banner.hide()
 
 	pause_overlay = ColorRect.new()
-	pause_overlay.color = Color(0.10, 0.13, 0.21, 0.63)
+	pause_overlay.color = Color("#192a29aa")
 	root.add_child(pause_overlay)
 	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var pause_column := FlightUI.layout(pause_overlay, Vector2(410, 0), 16)

@@ -26,7 +26,7 @@ func _ready() -> void:
 	preview.custom_minimum_size = Vector2(0, 266)
 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview.clip_contents = true
-	preview_surface.bg_color = Color("#dce8df") if GameState.is_light_theme() else Color("#313d4d")
+	preview_surface.bg_color = Color("#eee0cc") if GameState.is_light_theme() else Color("#2b3c39")
 	preview_surface.set_corner_radius_all(24)
 	preview.draw.connect(_draw_preview)
 	content.add_child(preview)
@@ -87,8 +87,11 @@ func _process(delta: float) -> void:
 			elif previous_hop < 0.075 and hop >= 0.075:
 				art.jump(900.0)
 		1:
+			art.facing = 1.0
 			art.set_flight(0.0, false)
 			art.position = Vector2(middle - 116.0, 132.0 + sin(clock * TAU / 2.8) * 12.0)
+			if previous < 0.85 - PaperArt.THROW_LEAD and clock >= 0.85 - PaperArt.THROW_LEAD:
+				art.prepare_throw()
 			if previous < 0.85 and clock >= 0.85:
 				art.play(PaperArt.Gesture.THROW)
 		2:
@@ -113,7 +116,8 @@ func _draw_preview() -> void:
 			preview.draw_dashed_line(Vector2(middle - 100, 232), Vector2(middle + 100, 232), golden, 2.8, 8.0, true, true)
 		1:
 			var target := Vector2(middle + 118.0 + sin(clock * 2.25) * 16.0, 92.0)
-			var envelope := art.position.lerp(target, smoothstep(0.86, 1.55, clock))
+			var hand := preview.get_global_transform().affine_inverse() * art.release_point()
+			var envelope := hand.lerp(target, smoothstep(0.86, 1.55, clock))
 			preview.draw_circle(target, 21, Color("#bd9dc9"), true, -1.0, true)
 			for x in [-5.0, 5.0]:
 				preview.draw_circle(target + Vector2(x, -3), 2.3, Color("#393048"), true, -1.0, true)

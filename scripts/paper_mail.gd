@@ -168,12 +168,25 @@ func advance(player_y: float, bottom: float, next_row: int, delta: float) -> voi
 
 
 func _miss_delivery(message: String) -> void:
+	var contract := GameState.flight_contract
+	if box != null and carrying and crossed_portal and contract.kind == Contract.Kind.PORTAL and not contract.completed:
+		destination_x = -box.position.x
+		box.queue_free()
+		box = null
+		box_row = next_spawn_row + 2
+		route_id += 1
+		route_start = next_spawn_row
+		route_end = box_row
+		route_from_x = -destination_x
+		cargo_changed.emit()
+		status_changed.emit("Письмо у курьера · Следующий ящик выше", true)
+		return
 	var had_letter := carrying
 	_clear_markers()
 	carrying = false
 	cargo_changed.emit()
 	letter_row = next_spawn_row + 3
-	GameState.flight_contract.record_miss()
+	contract.record_miss()
 	status_changed.emit(message if had_letter else "", had_letter)
 	_refresh_contract(true)
 

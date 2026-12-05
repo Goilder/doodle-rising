@@ -20,10 +20,10 @@
 
 1. Игрок подбирает письмо. Конверт появляется на курьере и раскрывает диагональную цепочку ступеней. Ближайшая цель отмечена стрелкой и пиктограммой ящика.
 2. На подходящих участках после обучения появляется второй адрес через портал. Перед выбором игрок видит оба значка — ящик рядом, портал дальше и выше. Контракты с одним обязательным адресом показывают его сразу.
-3. Местный ящик даёт обычную доставку. Вход в портал переносит письмо в другой открытый район. Знак меняется на адресата в новом районе. Если игрок пролетел мимо портала, он может продолжить к местному ящику, пока тот доступен.
+3. Местный ящик даёт обычную доставку. Вход в портал переносит письмо в другой район. Знак меняется на адресата в новом районе. Если игрок пролетел мимо портала, он может продолжить к местному ящику, пока тот доступен.
 4. Награда за дальний адрес — прогресс контракта и бонус к счёту как первая гипотеза баланса. Разовый новый облик и район показываются до выбора контракта. Утерянное письмо закрывает только боковые ступени, основной маршрут остаётся проходимым.
 
-Портал выбирается из проверенных точек маршрута. Первый межрайонный маршрут — фиксированный учебный контракт. Случайные порталы появляются в открытых районах после него. В учебной доставке один ящик и один маршрут. Подход к указателю считывается с направления, формы и подписи, цвет усиливает сигнал.
+Портал появляется на боковой крыше с проверенным просветом. Случайные порталы предпочитают районы, которые игрок ещё не посетил за этот забег, включая закрытые для старта. В контракте «Между мирами» путь с письмом ведёт с пляжа в Лунную оранжерею. Подход к указателю считывается с направления, формы и подписи, цвет усиливает сигнал.
 
 ## Дизайн экранов
 
@@ -92,6 +92,12 @@
 
 Главная и темы — [`main_menu.gd`](../../scripts/main_menu.gd), [`interface.gd`](../../scripts/interface.gd), [`theme.tres`](../../ui/theme.tres). Маршрут — [`game.gd`](../../scripts/game.gd), [`world_style.gd`](../../scripts/world_style.gd), [`paper_mail.gd`](../../scripts/paper_mail.gd), [`mail_pointer.gd`](../../scripts/mail_pointer.gd) и [`portal.gd`](../../scripts/portal.gd). Контракты и сохранение — [`contracts.gd`](../../scripts/contracts.gd), [`flight_contract.gd`](../../scripts/flight_contract.gd), [`game_state.gd`](../../scripts/game_state.gd). Первый рабочий этап ограничен одним районом и одним полностью проходимым сценарием из этого плана.
 
+### Почтовая арка
+
+[`postal-portal.webp`](../../ui/worlds/postal-portal.webp) создана встроенным ImageGen по иллюстрации Бумажного города. В игре портал подписан названием района, а цвет внутри арки берётся из его палитры.
+
+> Generate ONE isolated game sprite, a magical POSTAL DOORWAY / folded-paper transit arch for Doodle Rising. Use the supplied Paper City screenshot exclusively as Art Direction reference for tactile soft rounded paper-and-clay aesthetic. Straight front view, symmetrical compact doorway, slightly taller than wide, distinctly door-shaped with two sturdy short dimensional pillars and a curved rounded top. Use cream parchment panels over a deep forest-teal inner rim and terracotta folded external corners. At top a small round burnt orange postal wax seal with a simple ivory envelope impression, understated. The opening is a filled solid deep desaturated night-blue/teal magical interior, with one simple glowing off-white curved streak and one small folded paper plane silhouette going forward. Interior stays fully contained inside arch. Base a shallow folded paper sill, never a large plinth. Chunky readable silhouette, matte paper fibers, gentle warm edge light, finish like the adjacent buildings in the reference. The art must read when reduced to 50px on screen, minimal decorative detail. Clean full edge and transparent alpha surrounding the object with padding on all sides. No text, numbers, copy, typography, no extra objects or fugitive sparkles, no characters, no architecture or ground outside the arch, no shadow outside the silhouette, no simulated checkerboard, no background. Output one front-facing full object.
+
 ### Происхождение иллюстрации
 
 [`paper-city.jpg`](paper-city.jpg) создана встроенным ImageGen специально для направления «Почтовый альбом».
@@ -157,3 +163,11 @@
 - `frost` — Replace the navy post cap with a rounded slate-blue winter ushanka with ivory soft paper-fur trim, insulated periwinkle-blue wool coat, icy turquoise scarf, warm cream fur with blue-white highlights.
 - `stargazer` — Twilight indigo coat, pale lilac scarf, warm ivory fur, deep indigo postal cap with one small soft gold star-shaped badge. Celestial palette, no sparkles outside the character.
 - `lantern` — Muted rosewood coat, peach-red scarf, warm cream fur. A small handcrafted gold tassel on the side of a burgundy cap, where the badge used to be.
+
+### Округлый курьер после согласования
+
+[Стойка](../../ui/courier/courier.webp) и [пять поз](../../ui/courier/rounded) подготовлены из одного листа встроенного ImageGen по утверждённому правому варианту. Лист разрезан на шесть кадров с одной линией опоры. Остальные облики используют свои иллюстрации и общую анимацию спрайта.
+
+Промпт листа поз.
+
+> Produce a production 2D game SPRITE SHEET of ONLY the approved ROUND courier from the RIGHT COLUMN of the supplied approved concept sheet. The upright TOP RIGHT and the jumping BOTTOM RIGHT are canon. Ignore the left column. Retain the same thick rounded coat, large warm cream rabbit head and floppy ears, short separate legs, rounded cocoa boots, navy postal cap, terracotta scarf, pine green jacket and wax-sealed satchel at the side. Exact same character scale, color, tactile cream paper-and-clay artistry and facing right 3/4 angle in all frames. Transparent RGBA background, no ground, no base, no shadows outside sprite, no marks, no caption, no border. Landscape canvas with a precise THREE COLUMNS by TWO ROWS layout, 6 sprites total, each clearly enclosed in its equal-sized cell with generous transparent gutter on all sides. In each cell, keep the center of the hips at the horizontal center, facing right, match head size to the other frames, each full body shown. Reading order: TOP LEFT = relaxed standing idle from the APPROVED TOP RIGHT, calm closed smile, both arms down and boots grounded. TOP CENTER = upward jump from the APPROVED BOTTOM RIGHT, near knee naturally lifted, far knee trailing downward, small leading fist near shoulder. TOP RIGHT = descending glide, both short legs hanging under hips with boots lower, arms held slightly to either side for balance, scarf lifts upward behind head. BOTTOM LEFT = deliberate low landing, torso compressed into a knee bend and leaning slightly forward, both distinct boots on same level, arms out low for balance, bag still at hip. BOTTOM CENTER = throw wind-up in midair, right/near forepaw retracted near chest securely holding one small blank cream envelope at shoulder, elbow bent, back forearm braces, boots hang under hips. BOTTOM RIGHT = throw release, same midair legs and torso, right/near arm clearly extended forward and a little upward at shoulder height, OPEN EMPTY PAW clearly extended past nose, back arm counterbalances, scarf and satchel follow through; NO envelope outside or inside this last sprite, as the game spawns one. No running split or extra limbs. Pixel art or vector flat colors are unsuitable. Keep body anatomy coherent and poses clearly distinct but use one character design. Give each cell room for extendable paw and scarf; all boots, ears and caps fully included; do not overlap neighboring cells.

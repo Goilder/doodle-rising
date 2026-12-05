@@ -15,7 +15,7 @@ var paper_flip := 0.0
 
 
 func launch(at: Vector2, facing: float, aim: PaperWisp = null) -> void:
-	position = at + Vector2(17.0 * facing, -10.0)
+	position = at
 	previous_position = position
 	velocity = Vector2(840.0 * facing, -260.0)
 	target = aim
