@@ -135,3 +135,25 @@
 #### Сад фонарей
 
 > Lantern Garden is the upper canopy of a colossal pink tree grove. Very tall branching slate-brown trunks, embossed paper bark and rounded clusters of dusty rose leaves frame the left and right. Far below, many smaller pink-and-sage canopies fade into a lavender valley; soft peach haze and only a handful of handmade amber hanging lanterns on the outer branches. Tactile velvet-matte foliage and curling paper leaves, muted apricot twilight, sage undertones. Quiet airy midline for gameplay. Distinct from a town, with layered garden terrain and gentle warmth even in the shade.
+
+### Спрайты курьера
+
+[Десять спрайтов](../../ui/courier) созданы встроенным ImageGen. Базовый курьер повторяет позу и силуэт концепта. Остальные рисунки используют его как референс для костюмов. Godot масштабирует текстуру вокруг точки у ног. Все спрайты подготовлены с альфа-каналом в одном размере 384 × 384.
+
+Промпт базового облика.
+
+> Extract the single courier character from the supplied Doodle Rising cover art as a ready-to-use transparent sprite. Use the supplied illustration as the character design and pose reference. Preserve exactly the warm cream drooping-eared courier, its rounded cheek in burnt apricot, deep navy postman's cap with brass round badge, compact pine-green jacket with antique buttons, bright terracotta scarf trailing left, creamy diagonal satchel sealed with red wax, and warm honey-colored legs. Keep the same friendly expressive face, smile, looking up and to the right, with one small paw raised and one forward foot. Same tactile subtly grainy 2.5D handcrafted paper and painted clay lighting quality as the reference. Fully drawn continuous silhouette, every part of scarf and feet within the frame, slight padding on all four sides. Keep the core face and torso dominant and scarf elegantly short enough to work at icon size. Remove the entire city, atmosphere, paper planes, roofs, frame, background and ground shadow. Output a single isolated character on true transparent alpha, no ground, no halo, no writing or UI, no other graphics. Square composition.
+
+Общая часть промпта для костюмов.
+
+> Make an alternate OUTFIT for this exact Doodle Rising courier on genuine transparent alpha. The reference is the sprite geometry, pose, anatomy, coat texture quality, composition and scale guide. Keep the same friendly floppy-eared courier, gaze to upper right, raised right paw, forward foot, paper-fiber-and-painted-clay style, fabric depth, cream satchel with terracotta wax seal and clean silhouette. Match its square full-body framing and margin; no camera/pose change. Apply ONLY the outfit and palette change described below, and return a single high-quality character sprite. No scenery, backing color, floor shadow, glow outside the silhouette, overlaid letters, text, frame or additional objects. Keep all limbs, accessories, and fabric inside the canvas. Outfit:
+
+- `moon` — Lavender scarf, slate periwinkle postal coat, slightly cooler ivory fur, same navy cap with a small gold crescent moon pin instead of the round badge.
+- `garden` — Dusty rose scarf with flat petal-colored ends and sage green coat, warm ivory fur. A small cluster of hand-crafted soft pink blossoms on the cap band, miniature decoration, same overall uniform silhouette.
+- `pilot` — Burnt copper leather-like scarf, smoky blue postal jacket, warm cream fur, vintage small copper and blue-gray aviator goggles strapped across the navy cap above the face.
+- `breeze` — Change the navy cap to a soft woven sandy straw summer hat with a muted teal hatband. Seafoam-blue light postal jacket and coral-and-cream striped flowing scarf, ivory cream fur. Coastal, handmade and tactile.
+- `dew` — Sage and mint coat, light moss-green scarf, cream fur with soft warm highlights. A fresh curled small leaf pinned to the side of a dark forest cap where the badge used to be.
+- `brass` — Warm burnished copper-brown coat and burnt orange scarf, honey cream fur. A single tactile brass gear-shaped badge on the dark umber cap, keep materials matte with restrained highlights.
+- `frost` — Replace the navy post cap with a rounded slate-blue winter ushanka with ivory soft paper-fur trim, insulated periwinkle-blue wool coat, icy turquoise scarf, warm cream fur with blue-white highlights.
+- `stargazer` — Twilight indigo coat, pale lilac scarf, warm ivory fur, deep indigo postal cap with one small soft gold star-shaped badge. Celestial palette, no sparkles outside the character.
+- `lantern` — Muted rosewood coat, peach-red scarf, warm cream fur. A small handcrafted gold tassel on the side of a burgundy cap, where the badge used to be.

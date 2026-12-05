@@ -77,15 +77,23 @@ func _process(delta: float) -> void:
 	match lesson:
 		0:
 			var hop := fposmod(clock + 0.08, 1.4) / 1.4
+			var previous_hop := fposmod(previous + 0.08, 1.4) / 1.4
 			var side := 1.0 if clock < 1.32 or clock > 2.72 else -1.0
 			art.position = Vector2(middle + lerpf(-118.0, 118.0, hop) * side, 172.0 - sin(hop * PI) * 112.0)
 			art.facing = side
+			art.set_flight(-cos(hop * PI) * 0.78, false)
+			if hop < previous_hop:
+				art.land(720.0)
+			elif previous_hop < 0.075 and hop >= 0.075:
+				art.jump(900.0)
 		1:
+			art.set_flight(0.0, false)
 			art.position = Vector2(middle - 116.0, 132.0 + sin(clock * TAU / 2.8) * 12.0)
 			if previous < 0.85 and clock >= 0.85:
 				art.play(PaperArt.Gesture.THROW)
 		2:
 			var climb := smoothstep(0.90, 2.29, clock)
+			art.set_flight(-0.45 * sin(climb * PI), clock >= 0.9 and clock < 2.29)
 			art.position = Vector2(middle, lerpf(170.0, 54.0, climb))
 			if previous < 0.9 and clock >= 0.9:
 				art.play(PaperArt.Gesture.BOOST)

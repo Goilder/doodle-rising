@@ -11,7 +11,7 @@
 | Если нужно изменить | С чего начать |
 | --- | --- |
 | Компоновку меню, стеклянную кнопку, цвета | [main_menu.gd](scripts/main_menu.gd), [menu_icon.gd](scripts/menu_icon.gd), [interface.gd](scripts/interface.gd) |
-| Анимации курьера и шрифт интерфейса | [art.gd](scripts/art.gd), [player.gd](scripts/player.gd), [theme.tres](ui/theme.tres) |
+| Облик и анимации курьера | [спрайты](ui/courier), [art.gd](scripts/art.gd), [player.gd](scripts/player.gd) |
 | Магазин, свайпы, цены и облики | [shop.gd](scripts/shop.gd), [courier_skins.gd](scripts/courier_skins.gd) |
 | Испытания, условия и награды | [contracts.gd](scripts/contracts.gd), [flight_contract.gd](scripts/flight_contract.gd), [game_state.gd](scripts/game_state.gd) |
 | Палитры, освещение, дистанции между крышами и усиления локаций | [world_style.gd](scripts/world_style.gd) |

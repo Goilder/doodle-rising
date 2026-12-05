@@ -3,7 +3,6 @@ extends Node
 const SKINS := preload("res://scripts/courier_skins.gd")
 const Contract := preload("res://scripts/flight_contract.gd")
 const HERO := preload("res://scripts/menu_art.gd")
-const SOFT := preload("res://scripts/soft_shape.gd")
 const NO_DRAG := -2
 const MOUSE_DRAG := -1
 const SWIPE_DISTANCE := 58.0
@@ -105,28 +104,15 @@ func _add_catalog(column: VBoxContainer) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.accessibility_name = SKINS.CATALOG[id]["name"]
 		button.tooltip_text = button.accessibility_name
-		button.draw.connect(_draw_thumbnail.bind(button, id))
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.draw.connect(_draw_thumbnail.bind(button, id, SKINS.portrait(id)))
 		thumbnails[id] = button
 		row.add_child(button)
 
 
-func _draw_thumbnail(button: Button, id: String) -> void:
-	var style: Dictionary = SKINS.CATALOG[id]
+func _draw_thumbnail(button: Button, id: String, portrait: Texture2D) -> void:
 	var center := button.size * 0.5
-	var face: Color = style["face"]
-	SOFT.ellipse(button, center + Vector2(1, 9), Vector2(10, 6), style["coat"])
-	SOFT.ellipse(button, center + Vector2(-9, 0), Vector2(6, 3.4), face.darkened(0.13))
-	SOFT.ellipse(button, center + Vector2(1, -3), Vector2(10.5, 9), face)
-	button.draw_line(center + Vector2(-9, 4), center + Vector2(8, 4), style["scarf"], 3.2, true)
-	var cap := PaperArt.CAP
-	if id == "breeze":
-		cap = Color("#e8bc78")
-	elif id == "frost":
-		cap = Color("#a6bde3")
-	SOFT.ellipse(button, center + Vector2(-1, -11), Vector2(10, 4.5), cap)
-	SOFT.ellipse(button, center + Vector2(4, -9), Vector2(8, 2.3), cap.darkened(0.14))
-	button.draw_circle(center + Vector2(4, -3), 1.45, PaperArt.INK, true, -1.0, true)
-	button.draw_circle(center + Vector2(1, 0), 2.1, face.lerp(Color("#e38964"), 0.65), true, -1.0, true)
+	button.draw_texture_rect(portrait, Rect2(center - Vector2(22, 22), Vector2(44, 44)), false)
 	if not GameState.unlocked_skins.has(id):
 		button.draw_circle(center + Vector2(16, 11), 3.4, button.get_theme_color("font_color"), false, 1.45, true)
 
